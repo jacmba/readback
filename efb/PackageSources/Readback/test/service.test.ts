@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DatalinkService, LinkStatus } from "../src/app/DatalinkService";
+import { DatalinkService, LinkStatus, MIN_SEND_GAP_MS, PDC_REPLY_WINDOW_MS } from "../src/app/DatalinkService";
 import { ReadbackSettings } from "../src/app/settings";
 import { TransportError } from "../src/datalink";
 import { FakeTimer, FakeTransport } from "./helpers";
@@ -94,12 +94,164 @@ describe("DatalinkService", () => {
   });
 
   it("logs off CPDLC on disconnect", async () => {
-    const { service, transport } = setup();
+    const { service, transport, timer } = setup();
     await service.connect(SETTINGS);
     await service.session.logon("EDDF");
-    await service.disconnect();
+    const done = service.disconnect();
+    await timer.advance(MIN_SEND_GAP_MS);
+    await done;
     const last = transport.requests[transport.requests.length - 1].fields;
     expect(last).toMatchObject({ type: "cpdlc", to: "EDDF" });
     expect(last.packet).toContain("LOGOFF");
+  });
+});
+
+const PDC = { station: "egkk", aircraftType: "A320", departure: "EGKK", destination: "LEPA", stand: "49", atis: "Y" };
+
+describe("DatalinkService ACARS", () => {
+  it("refuses to send while offline, without a request", async () => {
+    const { service, transport } = setup();
+    expect(await service.sendTelex("TST456", "HELLO")).toEqual({ ok: false, error: "Connect first (see Settings)." });
+    expect((await service.requestInfo("metar", "EDDF")).ok).toBe(false);
+    expect((await service.requestDepartureClearance(PDC)).ok).toBe(false);
+    expect(transport.requests).toHaveLength(0);
+  });
+
+  it("sends a telex, logs it and polls sooner for the answer", async () => {
+    const { service, transport, timer } = setup();
+    await service.connect(SETTINGS);
+    const result = await service.sendTelex("tst456", "  hello   there ");
+    expect(result).toEqual({ ok: true });
+    expect(transport.requests[1].fields).toMatchObject({ from: "TST123", to: "TST456", type: "telex", packet: "HELLO THERE" });
+    expect(service.log.entries[0]).toMatchObject({ kind: "telex", direction: "out", peer: "TST456", text: "HELLO THERE" });
+    expect(timer.delays).toEqual([20000]);
+  });
+
+  it("refuses an invalid telex without sending", async () => {
+    const { service, transport } = setup();
+    await service.connect(SETTINGS);
+    const result = await service.sendTelex("TST456", "");
+    expect(result.ok).toBe(false);
+    expect(transport.requests).toHaveLength(1);
+  });
+
+  it("keeps 2 s between sends", async () => {
+    const { service, transport, timer } = setup();
+    await service.connect(SETTINGS);
+    await service.sendTelex("TST456", "ONE");
+    const second = service.sendTelex("TST456", "TWO");
+    await timer.advance(MIN_SEND_GAP_MS - 1);
+    expect(transport.requests).toHaveLength(2);
+    await timer.advance(1);
+    expect(await second).toEqual({ ok: true });
+    expect(transport.requests).toHaveLength(3);
+  });
+
+  it("refuses a second form send while one is under way", async () => {
+    const { service, timer } = setup();
+    await service.connect(SETTINGS);
+    await service.sendTelex("TST456", "ONE");
+    const second = service.sendTelex("TST456", "TWO");
+    expect(await service.sendTelex("TST456", "THREE")).toEqual({ ok: false, error: "Another message is being sent." });
+    await timer.advance(MIN_SEND_GAP_MS);
+    expect((await second).ok).toBe(true);
+  });
+
+  it("turns a server refusal into a text", async () => {
+    const { service, transport } = setup();
+    await service.connect(SETTINGS);
+    transport.queue.push("error {unknown station}");
+    const result = await service.sendTelex("TST456", "HELLO");
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error).toContain("unknown station");
+    expect(service.log.entries).toHaveLength(0);
+  });
+
+  it("logs incoming telexes as unread and other types as system", async () => {
+    const { service, transport } = setup();
+    transport.queue.push("ok {TST456 telex {HELLO}} {OPS progress {OUT 1200}}");
+    await service.connect(SETTINGS);
+    expect(service.log.entries.map((e) => [e.kind, e.peer, e.read])).toEqual([
+      ["system", "OPS", false],
+      ["telex", "TST456", false],
+    ]);
+    expect(service.log.unreadCount).toBe(2);
+  });
+
+  describe("info requests", () => {
+    it("requests a METAR and logs request and answer", async () => {
+      const { service, transport } = setup();
+      await service.connect(SETTINGS);
+      transport.queue.push("ok {EDDF 031320Z 25010KT CAVOK 08/02 Q1015}");
+      expect(await service.requestInfo("metar", "eddf")).toEqual({ ok: true });
+      expect(transport.requests[1].fields).toMatchObject({ to: "SERVER", type: "inforeq", packet: "metar EDDF" });
+      expect(service.log.entries.map((e) => [e.kind, e.direction, e.text])).toEqual([
+        ["info", "in", "EDDF 031320Z 25010KT CAVOK 08/02 Q1015"],
+        ["info", "out", "METAR EDDF"],
+      ]);
+    });
+
+    it("asks for the ATIS of the ATC network", async () => {
+      const { service, transport } = setup();
+      await service.connect({ ...SETTINGS, atcNetwork: "ivao" });
+      await service.requestInfo("atis", "LEMD");
+      expect(transport.requests[1].fields.packet).toBe("ivaoatis LEMD");
+    });
+
+    it("refuses the ATIS without an ATC network", async () => {
+      const { service, transport } = setup();
+      await service.connect({ ...SETTINGS, atcNetwork: "none" });
+      const result = await service.requestInfo("atis", "LEMD");
+      expect(!result.ok && result.error).toContain("VATSIM or IVAO");
+      expect(transport.requests).toHaveLength(1);
+    });
+
+    it("says so when there is no report", async () => {
+      const { service, transport } = setup();
+      await service.connect(SETTINGS);
+      transport.queue.push("ok");
+      await service.requestInfo("taf", "LEMD");
+      expect(service.log.entries[0].text).toBe("NO TAF AVAILABLE FOR LEMD");
+    });
+  });
+
+  describe("departure clearance", () => {
+    it("sends the predep clearance telex to the station", async () => {
+      const { service, transport } = setup();
+      await service.connect(SETTINGS);
+      expect(await service.requestDepartureClearance(PDC)).toEqual({ ok: true });
+      expect(transport.requests[1].fields).toMatchObject({
+        to: "EGKK",
+        type: "telex",
+        packet: "REQUEST PREDEP CLEARANCE TST123 A320 TO LEPA AT EGKK STAND 49 ATIS Y",
+      });
+      expect(service.log.entries[0]).toMatchObject({ kind: "pdc", direction: "out", peer: "EGKK" });
+    });
+
+    it("logs the station's telex and CPDLC answers as clearance", async () => {
+      const { service, transport, timer } = setup();
+      await service.connect(SETTINGS);
+      await service.requestDepartureClearance(PDC);
+      transport.queue.push(
+        "ok {EGKK telex {RCD RECEIVED STANDBY}} {EGKK cpdlc {/data2/1//R/@TST123@ CLRD TO @LEPA@ OFF @26L@}} " +
+          "{TST456 telex {HELLO}}",
+      );
+      await timer.advance(20000);
+      expect(service.log.entries.slice(0, 3).map((e) => [e.kind, e.text])).toEqual([
+        ["telex", "HELLO"],
+        ["pdc", "TST123 CLRD TO LEPA OFF 26L"],
+        ["pdc", "RCD RECEIVED STANDBY"],
+      ]);
+    });
+
+    it("stops matching the station's messages after the reply window", async () => {
+      const { service, transport, timer } = setup();
+      await service.connect(SETTINGS);
+      await service.requestDepartureClearance(PDC);
+      await timer.advance(PDC_REPLY_WINDOW_MS);
+      transport.queue.push("ok {EGKK telex {LATE}}");
+      await timer.advance(75000);
+      expect(service.log.entries[0]).toMatchObject({ kind: "telex", text: "LATE" });
+    });
   });
 });

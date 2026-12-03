@@ -1,0 +1,75 @@
+import { Emitter } from "../datalink";
+
+/**
+ * - telex: free text between stations
+ * - info: METAR / TAF / ATIS request and answer
+ * - pdc: departure clearance request and the station's answer (telex or CPDLC uplink)
+ * - system: other network messages (progress, position, unknown types)
+ */
+export type LogKind = "telex" | "info" | "pdc" | "system";
+
+export interface LogEntry {
+  id: string;
+  kind: LogKind;
+  direction: "in" | "out";
+  /** Sender (in) or addressee (out) */
+  peer: string;
+  text: string;
+  /** Epoch milliseconds */
+  time: number;
+  read: boolean;
+}
+
+export const MAX_LOG_ENTRIES = 200;
+
+const KIND_LABEL: { [K in LogKind]: string } = { telex: "TELEX", info: "INFO", pdc: "CLEARANCE", system: "SYSTEM" };
+
+/** Heading of an entry: "FROM TST456 · TELEX", "TO EGKK · CLEARANCE" */
+export function entryHeading(entry: LogEntry): string {
+  return `${entry.direction === "in" ? "FROM" : "TO"} ${entry.peer} · ${KIND_LABEL[entry.kind]}`;
+}
+
+/** The ACARS traffic of the flight, newest first. Kept in memory only. */
+export class MessageLog {
+  /** The whole list after every change */
+  public readonly changed = new Emitter<ReadonlyArray<LogEntry>>();
+  /** Each new entry */
+  public readonly added = new Emitter<LogEntry>();
+
+  private list: LogEntry[] = [];
+  private counter = 0;
+  private readonly max: number;
+
+  constructor(max: number = MAX_LOG_ENTRIES) {
+    this.max = Math.max(1, max);
+  }
+
+  public get entries(): ReadonlyArray<LogEntry> {
+    return this.list;
+  }
+
+  public get unreadCount(): number {
+    return this.list.filter((e) => !e.read).length;
+  }
+
+  /** Adds an entry; outgoing entries are read already */
+  public add(entry: Omit<LogEntry, "id" | "read">): LogEntry {
+    this.counter++;
+    const full: LogEntry = { ...entry, id: `l${this.counter}`, read: entry.direction === "out" };
+    this.list = [full, ...this.list].slice(0, this.max);
+    this.added.emit(full);
+    this.changed.emit(this.list);
+    return full;
+  }
+
+  public markAllRead(): void {
+    if (this.list.every((e) => e.read)) return;
+    this.list = this.list.map((e) => (e.read ? e : { ...e, read: true }));
+    this.changed.emit(this.list);
+  }
+
+  public clear(): void {
+    this.list = [];
+    this.changed.emit(this.list);
+  }
+}

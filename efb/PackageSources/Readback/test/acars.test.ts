@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildPdcRequest,
+  DepartureClearanceRequest,
+  infoKindFor,
+  isIcao,
+  MAX_TELEX,
+  normalizeTelex,
+  validateDepartureClearance,
+  validateTelex,
+} from "../src/app/acars";
+import { defaultSettings } from "../src/app/settings";
+
+const PDC: DepartureClearanceRequest = {
+  station: "EGKK",
+  aircraftType: "a320",
+  departure: "egkk",
+  destination: " lepa ",
+  stand: "49",
+  atis: "y",
+};
+
+describe("telex", () => {
+  it("normalizes to upper case and collapses spaces, keeping line breaks", () => {
+    expect(normalizeTelex("  hello   world \n  second\tline  ")).toBe("HELLO WORLD\nSECOND LINE");
+  });
+
+  it("validates addressee, empty text and length", () => {
+    expect(validateTelex("TST123", "hello")).toEqual([]);
+    expect(validateTelex("", "hello")[0]).toContain("addressee");
+    expect(validateTelex("TST123", "   ")[0]).toContain("Enter the message");
+    expect(validateTelex("TST123", "A".repeat(MAX_TELEX))).toEqual([]);
+    expect(validateTelex("TST123", "A".repeat(MAX_TELEX + 1))[0]).toContain("too long");
+  });
+});
+
+describe("ICAO codes", () => {
+  it("accepts four letters only", () => {
+    expect(isIcao(" eddf ")).toBe(true);
+    expect(isIcao("EDD")).toBe(false);
+    expect(isIcao("ED1F")).toBe(false);
+  });
+});
+
+describe("info requests", () => {
+  it("maps METAR and TAF directly and ATIS by ATC network", () => {
+    const s = defaultSettings();
+    expect(infoKindFor("metar", s)).toEqual({ kind: "metar" });
+    expect(infoKindFor("taf", s)).toEqual({ kind: "taf" });
+    expect(infoKindFor("atis", { ...s, atcNetwork: "vatsim" })).toEqual({ kind: "vatatis" });
+    expect(infoKindFor("atis", { ...s, atcNetwork: "ivao" })).toEqual({ kind: "ivaoatis" });
+    const none = infoKindFor("atis", { ...s, atcNetwork: "none" });
+    expect("error" in none && none.error).toContain("VATSIM or IVAO");
+  });
+});
+
+describe("departure clearance", () => {
+  it("builds the predep clearance telex", () => {
+    expect(buildPdcRequest("tst123", PDC)).toBe(
+      "REQUEST PREDEP CLEARANCE TST123 A320 TO LEPA AT EGKK STAND 49 ATIS Y",
+    );
+  });
+
+  it("validates the form", () => {
+    expect(validateDepartureClearance(PDC)).toEqual([]);
+    const problems = validateDepartureClearance({ ...PDC, departure: "EG", stand: "", atis: "YY" });
+    expect(problems).toHaveLength(3);
+  });
+});

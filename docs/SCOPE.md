@@ -68,7 +68,7 @@ A pure EFB app (TypeScript + the EFB API of the SDK, bundled with esbuild), with
 2. ✅ Hoppie/SayIntentions protocol client (pure TypeScript, unit-tested): send, poll, parse ACARS and CPDLC packets.
 3. ✅ Settings page and connection status (settings in the sim's DataStore; polling starts on Connect). To check in
    the sim.
-4. ACARS: telex, PDC/DCL, ATIS/METAR/TAF.
+4. ✅ ACARS: telex, PDC/DCL, ATIS/METAR/TAF (Messages tab, message log, EFB notifications). To check in the sim.
 5. CPDLC: logon/logoff, uplinks and responses, requests.
 6. Notifications and keyboard capture checked in the sim.
 7. ✅ Installer with Jacinsoft branding, Readback icon and branding.

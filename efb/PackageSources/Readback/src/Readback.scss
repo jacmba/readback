@@ -220,3 +220,96 @@ $bad: #f87171;
 .rb-placeholder {
   color: $muted;
 }
+
+// Messages page
+.rb-messages {
+  max-width: 900px;
+}
+
+.rb-offline-hint {
+  margin: 0 0 16px 0;
+  color: $amber;
+}
+
+.rb-action-row {
+  margin-top: 0;
+  margin-bottom: 20px;
+}
+
+.rb-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+
+  .rb-field {
+    width: 48%;
+  }
+}
+
+.rb-counter {
+  margin-top: 6px;
+  color: $muted;
+  font-size: 16px;
+  text-align: right;
+}
+
+.rb-counter-over {
+  color: $bad;
+}
+
+.rb-form-error {
+  margin: 0 0 20px 0;
+}
+
+.rb-log {
+  border-top: 1px solid $line;
+}
+
+.rb-entry {
+  padding: 12px 14px;
+  border-bottom: 1px solid $line;
+  border-left: 4px solid transparent;
+}
+
+.rb-entry-out {
+  .rb-mono {
+    color: $muted;
+  }
+}
+
+.rb-entry-unread {
+  border-left-color: $amber;
+  background-color: $panel;
+}
+
+.rb-entry-head {
+  display: flex;
+  margin-bottom: 6px;
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+
+.rb-entry-time {
+  margin-right: 16px;
+  color: $muted;
+}
+
+.rb-entry-kind {
+  color: $accent;
+}
+
+.rb-kind-pdc {
+  color: $ok;
+}
+
+.rb-kind-system {
+  color: $muted;
+}
+
+// datalink text: upper case, monospaced, long lines wrap
+.rb-mono {
+  font-family: monospace;
+  text-transform: uppercase;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}

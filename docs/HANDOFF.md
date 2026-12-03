@@ -9,20 +9,24 @@ Development so far was done with Claude Code; it continues in Cursor from here. 
 | 1. Repo, EFB app shell, build | Done |
 | 2. Hoppie/SayIntentions protocol client | Done: `src/datalink/`, unit-tested |
 | 3. Settings page and connection status | Done. **Checked in the sim**: Connect with a Hoppie code goes ONLINE |
-| 4. ACARS: telex, PDC/DCL, ATIS/METAR/TAF | **Next** |
-| 5. CPDLC: logon/logoff, uplinks and responses, requests | To do |
+| 4. ACARS: telex, PDC/DCL, ATIS/METAR/TAF | Done in code, unit-tested. **To check in the sim** (list below) |
+| 5. CPDLC: logon/logoff, uplinks and responses, requests | **Next** |
 | 6. Notifications and keyboard capture checked in the sim | To do |
 | 7. Installer, icon, branding | Done (`installer/`, `branding/`) |
 | 8. User manual and release 1.0 | To do |
 
-Last commit at handoff: `89fcb51` (settings: ATC network, scrolling page, masked secret). 88 unit tests, installer 23
-tests, all green.
+Milestone 4 was written on top of `6a76be8` (handoff to Cursor). 113 unit tests, installer 23 tests, all green.
 
-### Not yet checked in the simulator (from the last commit)
+### Not yet checked in the simulator
 
 - The Settings page scrolls with the mouse wheel inside the EFB (`overflow-y: auto` on `.rb-page`).
 - While connected, the fields become read-only values and the secret is masked.
 - The new `.rb-button` buttons and the ATC network selector look right.
+- Milestone 4: a METAR / TAF / ATIS request shows request and answer in Messages; a telex to your own callsign comes
+  back in the log; the unread count shows on the tab and the entries are highlighted until the tab is left; an EFB
+  notification appears for an incoming telex (also while another EFB app is open); the forms' TextBoxes capture the
+  keyboard; a departure clearance request reaches a staffed station (VATSIM, TopSky) and its answer is logged as
+  CLEARANCE.
 
 ### Protocol facts not confirmed against live traffic
 
@@ -42,41 +46,30 @@ magknight docs). Confirm with a real controller (VATSIM/IVAO) before closing mil
 - `DatalinkService` (`src/app/`) owns `HoppieClient`, `Poller` and `CpdlcSession`; it emits `status` (`LinkStatus`:
   offline / connecting / online / error) and `incoming` (every polled message). CPDLC uplinks are already fed to
   `session.handleUplink`. Polling starts on `connect(settings)`; a server refusal stops it; network errors back off.
+- ACARS (milestone 4): `service.log` (`MessageLog`, newest first, 200 entries, flight only) holds telex / info / pdc /
+  system entries. `sendTelex`, `requestInfo`, `requestDepartureClearance` return a `SendResult` (never reject), refuse
+  while offline, allow one form send at a time, and every send (CPDLC too) goes through `spaced()`, which keeps
+  `MIN_SEND_GAP_MS` (2 s) between sends. Texts and formats live in `src/app/acars.ts`. The `App` turns incoming
+  telex / clearance entries into EFB notifications (`install` props `notificationManager`).
 - Settings (`src/app/settings.ts`): network (hoppie / sayintentions), atcNetwork (vatsim / ivao / none), Hoppie logon
   code, SayIntentions key, callsign; stored in `DataStore`. `atisRequest(settings)` gives `vatatis` / `ivaoatis` / null.
 - Hoppie filters messages by the **network of the Hoppie account** (set on hoppie.nl, "My ACARS Account"); the client
   cannot choose it. The ATC network setting only picks the ATIS request and reminds the user.
 
-## Milestone 4 — ACARS (next)
+## Milestone 4 — ACARS (done in code, sim check pending)
 
-Goal: the **Messages** tab shows every ACARS exchange and lets the pilot send telex, request a departure clearance and
-request ATIS / METAR / TAF.
+- **Messages** tab (`components/MessagesPage.tsx`): action row (New telex, Departure clearance, Weather / ATIS), one
+  form open at a time, then the log (UTC time, FROM/TO peer, kind, monospaced text; unread entries amber). Entries are
+  marked read when the pilot leaves the tab (or the app); the tab label shows `Messages (n)`.
+- **PDC format verified** (2026-12-03): `REQUEST PREDEP CLEARANCE <CALLSIGN> <TYPE> TO <DEST> AT <DEP> STAND <STAND>
+  ATIS <X>`, one line, telex to the station (usually the departure ICAO). Same in EasyCPDLC, magknight's 787 docs, the
+  TopSky DCL manual and a VATSIM Hoppie log, where EGLL answered with a CPDLC uplink (RA `R`). Telexes and uplinks
+  of the station within 30 min of the request are logged as CLEARANCE; answering the uplink (ROGER) needs the CPDLC
+  tab of milestone 5.
+- Not done (v1.x): prefill of departure / destination / type from SimVars or SimBrief.
 
-1. **Message log (pure, tested)** — `src/app/MessageLog.ts`: entries `{ id, kind: "telex" | "info" | "pdc" | "system",
-   direction: "in" | "out", peer, text, time, read }`, newest first, capped (e.g. 200), unread count, emitter for
-   changes. Fed by `DatalinkService.incoming` (telex, progress, other) and by our sends. Kept for the flight only.
-2. **Service API** — add to `DatalinkService` (keep it EFB-free, test with `FakeTransport`/`FakeTimer`):
-   - keep the last settings passed to `connect` (needed for `atisRequest`);
-   - `sendTelex(to, text)`: upper-case, trimmed, length limit (~220 characters: ACARS is short), logged as out,
-     then `poller.expectReply()`;
-   - `requestInfo("metar" | "taf" | "atis", icao)`: maps atis to `atisRequest(settings)` (error message when the ATC
-     network is None), logs request and answer (the answer comes back in the same HTTP response);
-   - `requestDepartureClearance({ station, aircraftType, departure, destination, stand, atis })`: sends a telex to the
-     ATC station. Format used on VATSIM via Hoppie: `REQUEST PREDEP CLEARANCE <CALLSIGN> <TYPE> TO <DEST> AT <DEP>
-     STAND <STAND> ATIS <X>` — **verify** against the FlyByWire A32NX source (their ATSU/datalink code) before
-     relying on it. The clearance may come back as telex or as a CPDLC uplink: show both.
-   - Never send while offline; return a user-facing error instead.
-3. **UI** — `components/MessagesPage.tsx`: action row at the top (New telex, Departure clearance, Weather/ATIS), then
-   the log (newest first, unread highlighted, monospaced upper-case text, UTC times via `formatUtc`). Forms as panels
-   inside the page (TextBox for fields). Prefill: callsign from settings; departure / destination / type could come
-   from SimVars later (SimBrief is v1.x). Unread count on the Messages tab label.
-4. **Notifications** — on incoming telex/clearance, post an EFB notification. `AppView` receives
-   `notificationManager` in its props (see `efb_api/dist/AppView/AppView.d.ts` and `types/Notification.d.ts` in the
-   SDK sample). Take it from the constructor argument (see AGENTS.md gotcha).
-5. Tests for log, service API (request fields: `type`, `to`, `packet`), info mapping per ATC network.
-
-Done when: tests + build green, and in the sim a METAR request shows the METAR and a telex to your own callsign comes
-back in the log.
+Done when: tests + build green (yes), and in the sim a METAR request shows the METAR and a telex to your own callsign
+comes back in the log (pending).
 
 ## Milestone 5 — CPDLC
 

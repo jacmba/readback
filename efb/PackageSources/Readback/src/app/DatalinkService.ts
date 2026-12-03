@@ -1,4 +1,5 @@
 import {
+  cpdlcDisplayText,
   CpdlcSession,
   DatalinkError,
   Emitter,
@@ -6,8 +7,21 @@ import {
   HttpTransport,
   IncomingMessage,
   Poller,
+  systemTimer,
   Timer,
 } from "../datalink";
+import {
+  buildPdcRequest,
+  DepartureClearanceRequest,
+  infoKindFor,
+  InfoRequest,
+  isIcao,
+  normalizeIcao,
+  normalizeTelex,
+  validateDepartureClearance,
+  validateTelex,
+} from "./acars";
+import { MessageLog } from "./MessageLog";
 import { networkConfig, normalizeCallsign, ReadbackSettings, validateSettings } from "./settings";
 
 /**
@@ -29,6 +43,15 @@ export interface LinkStatus {
   error: string | null;
 }
 
+/** Outcome of a send for the form that started it: never a rejection */
+export type SendResult = { ok: true } | { ok: false; error: string };
+
+/** Hoppie: no bursts, keep more than 2 s between sends */
+export const MIN_SEND_GAP_MS = 2000;
+
+/** Messages of the station within this time after a clearance request are its answer */
+export const PDC_REPLY_WINDOW_MS = 30 * 60 * 1000;
+
 export interface DatalinkServiceOptions {
   transport: HttpTransport;
   timer?: Timer;
@@ -46,16 +69,30 @@ export class DatalinkService {
   public readonly status = new Emitter<LinkStatus>();
   /** Every message received by a poll */
   public readonly incoming = new Emitter<IncomingMessage[]>();
+  /** ACARS traffic of the flight (telex, info, clearance) for the Messages page */
+  public readonly log = new MessageLog();
 
   public readonly client: HoppieClient;
   public readonly session: CpdlcSession;
   private readonly poller: Poller;
+  private readonly now: () => number;
+  private readonly timer: Timer;
   private current: LinkStatus = { state: "offline", network: null, callsign: null, lastPoll: null, error: null };
   /** Bumped on every connect/disconnect, so that a late answer of an old attempt is ignored */
   private generation = 0;
+  /** Settings of the last connect (ATIS request type) */
+  private settings: ReadbackSettings | null = null;
+  /** A form send is under way: one at a time */
+  private sending = false;
+  private lastSend = Number.NEGATIVE_INFINITY;
+  private sendQueue: Promise<void> = Promise.resolve();
+  /** Station asked for a departure clearance, and when */
+  private pendingPdc: { station: string; time: number } | null = null;
 
   constructor(options: DatalinkServiceOptions) {
     const now = options.now ?? ((): number => Date.now());
+    this.now = now;
+    this.timer = options.timer ?? systemTimer;
     this.client = new HoppieClient({
       network: { id: "none", name: "", baseUrl: "", logon: "" },
       callsign: "",
@@ -64,7 +101,7 @@ export class DatalinkService {
     });
     this.session = new CpdlcSession({
       send: async (to, packet): Promise<void> => {
-        await this.client.sendCpdlc(to, packet);
+        await this.spaced(() => this.client.sendCpdlc(to, packet));
         this.poller.expectReply();
       },
       now,
@@ -80,6 +117,11 @@ export class DatalinkService {
 
   public get snapshot(): LinkStatus {
     return { ...this.current };
+  }
+
+  /** Settings of the last connect (null before the first) */
+  public get connectedSettings(): ReadbackSettings | null {
+    return this.settings === null ? null : { ...this.settings };
   }
 
   public get connected(): boolean {
@@ -99,6 +141,8 @@ export class DatalinkService {
     }
     this.stopPolling();
     const generation = ++this.generation;
+    this.settings = { ...settings };
+    this.pendingPdc = null;
     const network = networkConfig(settings);
     const callsign = normalizeCallsign(settings.callsign);
     this.client.setNetwork(network);
@@ -135,6 +179,92 @@ export class DatalinkService {
     }
   }
 
+  /** Sends a telex (upper case, at most MAX_TELEX characters); the next polls come sooner for the answer */
+  public async sendTelex(to: string, text: string): Promise<SendResult> {
+    const problems = validateTelex(to, text);
+    if (problems.length > 0) return { ok: false, error: problems.join(" ") };
+    const peer = normalizeCallsign(to);
+    const body = normalizeTelex(text);
+    return this.formSend(async () => {
+      await this.spaced(() => this.client.sendTelex(peer, body));
+      this.log.add({ kind: "telex", direction: "out", peer, text: body, time: this.now() });
+      this.poller.expectReply();
+    });
+  }
+
+  /** METAR, TAF or the ATIS of the ATC network; the answer comes back in the same request and goes to the log */
+  public async requestInfo(request: InfoRequest, icao: string): Promise<SendResult> {
+    const code = normalizeIcao(icao);
+    if (!isIcao(code)) return { ok: false, error: "Enter an airport ICAO code (4 letters)." };
+    if (this.settings === null) return { ok: false, error: "Connect first (see Settings)." };
+    const mapped = infoKindFor(request, this.settings);
+    if ("error" in mapped) return { ok: false, error: mapped.error };
+    return this.formSend(async () => {
+      const name = request.toUpperCase();
+      const sent = this.now();
+      const result = await this.spaced(() => this.client.requestInfo(mapped.kind, code));
+      this.log.add({ kind: "info", direction: "out", peer: code, text: `${name} ${code}`, time: sent });
+      const text = result.text !== "" ? result.text : `NO ${name} AVAILABLE FOR ${code}`;
+      this.log.add({ kind: "info", direction: "in", peer: code, text, time: result.time });
+    });
+  }
+
+  /**
+   * Asks the station for a departure clearance (a telex in the format of {@link buildPdcRequest}). Telexes and CPDLC
+   * uplinks of that station in the next {@link PDC_REPLY_WINDOW_MS} are logged as its answer.
+   */
+  public async requestDepartureClearance(request: DepartureClearanceRequest): Promise<SendResult> {
+    const problems = validateDepartureClearance(request);
+    if (problems.length > 0) return { ok: false, error: problems.join(" ") };
+    const station = normalizeCallsign(request.station);
+    return this.formSend(async () => {
+      const text = buildPdcRequest(this.client.getCallsign(), request);
+      await this.spaced(() => this.client.sendTelex(station, text));
+      this.pendingPdc = { station, time: this.now() };
+      this.log.add({ kind: "pdc", direction: "out", peer: station, text, time: this.now() });
+      this.poller.expectReply();
+    });
+  }
+
+  /** Runs a send started by a form: only while connected and one at a time; errors become a text for the user */
+  private async formSend(send: () => Promise<void>): Promise<SendResult> {
+    const state = this.current.state;
+    if (state === "offline" || state === "connecting") return { ok: false, error: "Connect first (see Settings)." };
+    if (this.sending) return { ok: false, error: "Another message is being sent." };
+    this.sending = true;
+    try {
+      await send();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: describeError(e) };
+    } finally {
+      this.sending = false;
+    }
+  }
+
+  /** Runs sends one after the other, at least {@link MIN_SEND_GAP_MS} apart (Hoppie: no bursts) */
+  private spaced<T>(send: () => Promise<T>): Promise<T> {
+    const run = async (): Promise<T> => {
+      const wait = this.lastSend + MIN_SEND_GAP_MS - this.now();
+      if (wait > 0) await new Promise<void>((resolve) => this.timer.setTimeout(resolve, wait));
+      this.lastSend = this.now();
+      return send();
+    };
+    const result = this.sendQueue.then(run, run);
+    this.sendQueue = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
+
+  /** True when a message of this station answers the pending clearance request */
+  private isPdcReply(from: string): boolean {
+    const pending = this.pendingPdc;
+    if (pending === null || pending.station !== from.toUpperCase()) return false;
+    return this.now() - pending.time <= PDC_REPLY_WINDOW_MS;
+  }
+
   private startPolling(): void {
     this.poller.start(false);
     this.client.setPolling(true);
@@ -162,7 +292,29 @@ export class DatalinkService {
 
   private onMessages(messages: IncomingMessage[]): void {
     for (const message of messages) {
-      if (message.kind === "cpdlc") this.session.handleUplink(message.from, message.packet);
+      switch (message.kind) {
+        case "cpdlc":
+          this.session.handleUplink(message.from, message.packet);
+          if (this.isPdcReply(message.from)) {
+            const text = cpdlcDisplayText(message.packet.text);
+            this.log.add({ kind: "pdc", direction: "in", peer: message.from, text, time: message.time });
+          }
+          break;
+        case "telex": {
+          const m = message.message;
+          const kind = this.isPdcReply(m.peer) ? "pdc" : "telex";
+          this.log.add({ kind, direction: "in", peer: m.peer, text: m.text, time: m.time });
+          break;
+        }
+        default:
+          this.log.add({
+            kind: "system",
+            direction: "in",
+            peer: message.from,
+            text: `${message.type.toUpperCase()}: ${message.text}`,
+            time: message.time,
+          });
+      }
     }
     this.incoming.emit(messages);
   }
