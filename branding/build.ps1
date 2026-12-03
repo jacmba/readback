@@ -32,9 +32,10 @@ Run png "$branding\jacinsoft-symbol-white.svg" "$out\jacinsoft-white-256.png" 25
 
 $photo = "$branding\source\installer-source.png"
 if (Test-Path $photo) {
-    # crops to be tuned to the final image (see README): 1280x840 = 640x420 @2x, 1280x160 banner strip
-    Run image $photo "$out\installer-background.png" resize=1280x840 gradient=45:85
-    Run image $photo "$out\installer-banner.png" resize=1280x160 darken=0.35 gradient=45:70
+    # 1376x768 source. 1280x840 (640x420 @2x): 1170x768 crop keeping the globe, aircraft and satellite on the right
+    Run image $photo "$out\installer-background.png" crop=206:0:1170:768 resize=1280x840 gradient=45:85
+    # 1280x160 strip across the aircraft and its data link, darkened
+    Run image $photo "$out\installer-banner.png" crop=206:385:1170:146 resize=1280x160 darken=0.25 gradient=45:70
 } else {
     Write-Host "No $photo yet: installer images skipped"
 }
