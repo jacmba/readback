@@ -4,6 +4,8 @@
 Hoppie and SayIntentions networks. Free, PC only, by Jacinsoft.
 
 - Scope, decisions and milestones: [docs/SCOPE.md](docs/SCOPE.md)
+- Current state and next steps: [docs/HANDOFF.md](docs/HANDOFF.md); rules for AI agents: [AGENTS.md](AGENTS.md)
+  (Cursor rules and skills in `.cursor/`)
 - EFB app and its build: [efb/README.md](efb/README.md)
 - Windows installer and packaging (`scripts\package.ps1`): [installer/README.md](installer/README.md)
 

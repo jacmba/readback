@@ -1,0 +1,21 @@
+---
+description: EFB views of Readback (TSX components and styles running in the MSFS 2024 EFB / Coherent GT)
+globs: efb/PackageSources/Readback/src/*.tsx,efb/PackageSources/Readback/src/components/**,efb/PackageSources/Readback/src/**/*.scss
+alwaysApply: false
+---
+
+# EFB UI rules
+
+- Components use msfs-sdk `FSComponent` JSX (`jsxFactory: FSComponent.buildComponent`), `DisplayComponent`, `Subject`,
+  `MappedSubject`; state flows from `DatalinkService` emitters into Subjects.
+- Text fields: `TextBox` from `@efb/efb-api` (props `model`, `placeholder`). `Input` is not exported at runtime.
+- Buttons: the app's own `.rb-button` / `.rb-button-primary` divs (`TTButton` renders too small). Segmented choices:
+  `.rb-choice` / `.rb-choice-active`.
+- In `AppView` subclasses read props from the constructor argument (`this.props` fails the type check there).
+- The `AppView` gets `notificationManager` in its props: use it for incoming-message notifications (no audio exists).
+- Class names start with `rb-`; styles are scoped automatically by build.js (`.efb-view.Readback`). Use the palette
+  variables at the top of `Readback.scss`.
+- Pages scroll (`.rb-page` has `overflow-y: auto`): put status and primary actions at the top.
+- Show times in UTC with `formatUtc` (components/SettingsPage.tsx). Datalink text is upper case and monospaced.
+- Anything that can be pure logic goes to `src/app/` with Vitest tests, not into the component.
+- UI text in English (international sim audience).

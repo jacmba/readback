@@ -1,0 +1,18 @@
+---
+description: Readback Windows installer (C++20 + Win32) and packaging script
+globs: installer/**,scripts/**
+alwaysApply: false
+---
+
+# Installer rules
+
+- Pure C++20 + Win32, no Qt, static CRT, no administrator rights. Logic without UI lives in `src/core`, file/registry
+  operations in `src/engine`, the owner-drawn wizard in `src/ui`. Read `installer/README.md` first.
+- Readback is only the Community package `jacinsoft-readback` plus documents: no app exe, no `exe.xml`.
+- Install and uninstall refuse while `FlightSimulator2024.exe` runs (wizard Retry/Cancel, silent exit code 3).
+- Build and test: `powershell -ExecutionPolicy Bypass -File installer\build.ps1` (GoogleTest must stay green).
+- Test installs only into temporary folders: `/S /dir=<tmp> /community=<tmp> /noregistry`, never the real Community
+  folder or registry. Check the look with `/preview=<folder>` (PNG per page at 100% and 150% DPI).
+- Packaging: `scripts\package.ps1` builds the EFB app, stages the payload, embeds it and writes
+  `dist\ReadbackSetup-<version>-<sha>.exe`; version from `efb/PackageSources/Readback/package.json`.
+- A user manual shortcut appears automatically when the payload has `Readback\Readback-Manual.pdf`.

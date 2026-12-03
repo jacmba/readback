@@ -1,0 +1,17 @@
+---
+description: Core rules of the Readback project (always on)
+alwaysApply: true
+---
+
+# Readback — core rules
+
+- Read `AGENTS.md` (project rules, commands, EFB gotchas) and `docs/HANDOFF.md` (current state, next milestone) before
+  starting a task.
+- Answer the maintainer in Spanish; code, comments, commits and docs in English.
+- Never write a real Hoppie logon code or SayIntentions API key anywhere (code, tests, docs, commits). Tests use fakes.
+- Node.js is not on the host: build and test the EFB app with
+  `powershell -ExecutionPolicy Bypass -File efb\build.ps1 -Test` and `... efb\build.ps1` (Docker). Both must pass.
+- Keep `efb/PackageSources/Readback/src/datalink/` and `src/app/` free of `@efb/efb-api`, `@microsoft/msfs-sdk`,
+  `SimVar` and `Coherent` (pure, unit-tested core).
+- Respect Hoppie's polling etiquette (45–75 s random; fast polls only briefly after a send; no polling before Connect).
+- When a milestone is done, update the table in `docs/HANDOFF.md` and the milestone list in `docs/SCOPE.md`.

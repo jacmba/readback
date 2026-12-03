@@ -1,0 +1,22 @@
+---
+description: Pure datalink core and app logic of Readback (Hoppie / SayIntentions protocol, CPDLC, poller, service, settings)
+globs: efb/PackageSources/Readback/src/datalink/**,efb/PackageSources/Readback/src/app/**,efb/PackageSources/Readback/test/**
+alwaysApply: false
+---
+
+# Datalink core rules
+
+- No imports of `@efb/efb-api`, `@microsoft/msfs-sdk`, `SimVar`, `Coherent` or DOM-only APIs here (except
+  `XhrTransport`, which is injected). Time, timers, randomness and HTTP are injected (`now`, `Timer`, `random`,
+  `HttpTransport`) so tests are deterministic.
+- Every change comes with Vitest tests in `test/`; use `FakeTransport` and `FakeTimer` from `test/helpers.ts`. Fake
+  values only (`TESTCODE`, `TST123`). Tests never touch the network.
+- Hoppie request: POST form fields `logon, from, to, type, packet`; server-bound types use `to = "SERVER"`.
+  Responses: `ok`, `ok {…} {…}`, `error {…}`; parse with `parseResponse` (never throws).
+- CPDLC packets: `/data2/<MIN>/<MRN>/<RA>/<text>` via `encodeCpdlc` / `decodeCpdlc`; `@` marks line feeds/fields.
+  Allowed pilot responses per RA come from `allowedResponses(ra)`.
+- Polling only through `Poller` (45–75 s random, `expectReply()` after sends, backoff on failure, no overlap). Never
+  add a second polling loop; `poll` removes messages from the server queue, so only the poller polls.
+- `DatalinkService` is the single entry point for views: add methods there rather than calling the client from views.
+- Errors reaching the user go through `describeError` (short English sentence).
+- Protocol details marked unverified in `docs/HANDOFF.md` must stay easy to adjust (constants, one place).
