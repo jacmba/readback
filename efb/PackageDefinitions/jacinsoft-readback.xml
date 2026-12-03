@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AssetPackage Version="0.1.0">
+	<ItemSettings>
+		<ContentType>MISC</ContentType>
+		<Title>Readback</Title>
+		<Manufacturer/>
+		<Creator>Jacinsoft</Creator>
+	</ItemSettings>
+	<Flags>
+		<VisibleInStore>false</VisibleInStore>
+		<CanBeReferenced>false</CanBeReferenced>
+	</Flags>
+	<PackageOrderHint>MISC</PackageOrderHint>
+	<AssetGroups>
+		<!-- The bundled app (dist of PackageSources\Readback), copied as it is -->
+		<AssetGroup Name="jacinsoft-readback-app">
+			<Type Version="0">Copy</Type>
+			<Flags>
+				<FSXCompatibility>false</FSXCompatibility>
+			</Flags>
+			<AssetDir>PackageSources\Readback\dist\</AssetDir>
+			<OutputDir>.\html_ui\efb_ui\efb_apps\Readback\</OutputDir>
+		</AssetGroup>
+	</AssetGroups>
+</AssetPackage>

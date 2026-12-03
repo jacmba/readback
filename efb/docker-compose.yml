@@ -1,0 +1,16 @@
+# Builds the EFB app in a Node.js container (no Node.js on the host). The efb folder is bound into the container; the
+# node_modules stay in a volume (Linux binaries of esbuild). Used by build.ps1:
+#   docker compose -f efb/docker-compose.yml run --rm build
+# own project name: the default (the folder name, "efb") would share the node_modules volume with other projects
+name: readback-efb
+services:
+  build:
+    image: node:20-bookworm-slim
+    working_dir: /efb/PackageSources/Readback
+    volumes:
+      - ./:/efb
+      - node_modules:/efb/PackageSources/Readback/node_modules
+    command: sh -c "npm install --no-audit --no-fund && npm run build"
+
+volumes:
+  node_modules:

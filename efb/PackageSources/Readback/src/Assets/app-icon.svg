@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Provisional Readback icon (milestone 7 replaces it): datalink message bubble with a readback check -->
+  <rect x="8" y="8" width="240" height="240" rx="48" fill="#0B0F14"/>
+  <path d="M56 60h144a16 16 0 0 1 16 16v84a16 16 0 0 1-16 16h-92l-36 32v-32h-16a16 16 0 0 1-16-16V76a16 16 0 0 1 16-16z"
+        fill="none" stroke="#22D3EE" stroke-width="12" stroke-linejoin="round"/>
+  <line x1="76" y1="98" x2="160" y2="98" stroke="#22D3EE" stroke-width="10" stroke-linecap="round"/>
+  <line x1="76" y1="128" x2="128" y2="128" stroke="#22D3EE" stroke-width="10" stroke-linecap="round"/>
+  <path d="M146 134l18 18 34-38" fill="none" stroke="#34D399" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

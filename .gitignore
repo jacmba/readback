@@ -1,0 +1,14 @@
+*.user
+*.log
+.vs/
+.vscode/
+.idea/
+build/
+dist/
+# EFB app: SDK copy, npm and build outputs
+efb/sdk/
+efb/Packages/
+efb/_PackageInt/
+efb/PackagesMetadata/
+efb/**/node_modules/
+efb/**/dist/
