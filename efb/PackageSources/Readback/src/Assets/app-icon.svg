@@ -1,9 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <!-- Provisional Readback icon (milestone 7 replaces it): datalink message bubble with a readback check -->
-  <rect x="8" y="8" width="240" height="240" rx="48" fill="#0B0F14"/>
-  <path d="M56 60h144a16 16 0 0 1 16 16v84a16 16 0 0 1-16 16h-92l-36 32v-32h-16a16 16 0 0 1-16-16V76a16 16 0 0 1 16-16z"
-        fill="none" stroke="#22D3EE" stroke-width="12" stroke-linejoin="round"/>
-  <line x1="76" y1="98" x2="160" y2="98" stroke="#22D3EE" stroke-width="10" stroke-linecap="round"/>
-  <line x1="76" y1="128" x2="128" y2="128" stroke="#22D3EE" stroke-width="10" stroke-linecap="round"/>
-  <path d="M146 134l18 18 34-38" fill="none" stroke="#34D399" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Readback symbol, all white on transparent (EFB app icon). No masks: the gap and the check are geometry. -->
+  <g transform="translate(-20 -18) scale(1.16)" fill="#FFFFFF">
+    <path d="M168 88 V66 A22 22 0 0 0 146 44 H58 A22 22 0 0 0 36 66 V106 A22 22 0 0 0 58 128 H62 L50 152 L80 128 H84"
+          fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linejoin="round"/>
+    <path fill-rule="evenodd"
+          d="M118 100 H198 A22 22 0 0 1 220 122 V162 A22 22 0 0 1 198 184 H194 L206 208 L172 184 H118 A22 22 0 0 1 96 162 V122 A22 22 0 0 1 118 100 Z
+             M124 148 L138 134 L150 146 L178 118 L192 132 L150 174 Z"/>
+  </g>
 </svg>

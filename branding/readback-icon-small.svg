@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Readback icon for 16-32 px: thicker outline, less margin -->
+  <rect x="0" y="0" width="256" height="256" rx="48" fill="#0B0F14"/>
+  <g transform="translate(-20 -18) scale(1.16)">
+    <path d="M168 88 V66 A22 22 0 0 0 146 44 H58 A22 22 0 0 0 36 66 V106 A22 22 0 0 0 58 128 H62 L50 152 L80 128 H84"
+          fill="none" stroke="#22D3EE" stroke-width="16" stroke-linejoin="round"/>
+    <path fill-rule="evenodd" fill="#34D399"
+          d="M118 100 H198 A22 22 0 0 1 220 122 V162 A22 22 0 0 1 198 184 H194 L206 208 L172 184 H118 A22 22 0 0 1 96 162 V122 A22 22 0 0 1 118 100 Z
+             M124 148 L138 134 L150 146 L178 118 L192 132 L150 174 Z"/>
+  </g>
+</svg>

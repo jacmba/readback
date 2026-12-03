@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Readback symbol: uplink bubble (ATC, cyan outline) answered by the downlink bubble (pilot, green) with a check -->
+  <g transform="translate(2 2)">
+    <path d="M168 88 V66 A22 22 0 0 0 146 44 H58 A22 22 0 0 0 36 66 V106 A22 22 0 0 0 58 128 H62 L50 152 L80 128 H84"
+          fill="none" stroke="#22D3EE" stroke-width="12" stroke-linejoin="round"/>
+    <path fill-rule="evenodd" fill="#34D399"
+          d="M118 100 H198 A22 22 0 0 1 220 122 V162 A22 22 0 0 1 198 184 H194 L206 208 L172 184 H118 A22 22 0 0 1 96 162 V122 A22 22 0 0 1 118 100 Z
+             M126.3 147.7 L137.7 136.3 L150 148.7 L178.3 120.3 L189.7 131.7 L150 171.3 Z"/>
+  </g>
+</svg>

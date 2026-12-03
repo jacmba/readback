@@ -26,7 +26,7 @@ class ReadbackView extends AppView<RequiredProps<AppViewProps, "bus">> {
     return (
       <div class="rb-app">
         <div class="rb-header">
-          <img class="rb-logo" src={`${BASE_URL}/Assets/app-icon.svg`} />
+          <img class="rb-logo" src={`${BASE_URL}/Assets/readback-symbol.svg`} />
           <div class="rb-title">READBACK</div>
           <div class="rb-status">{this.status}</div>
         </div>
