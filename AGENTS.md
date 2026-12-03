@@ -69,6 +69,8 @@ type checking over `src/` and `test/`).
 - HTTP: use `XMLHttpRequest` (`XhrTransport`), not `fetch`. Hoppie and SayIntentions both answer CORS with `*`.
 - `Input` is **not exported** by `@efb/efb-api` at runtime: use `TextBox` (same props: `model`, `placeholder`). It
   captures the keyboard so keystrokes do not reach the sim bindings.
+- **FSComponent does not bind event props**: `<div onClick={fn}>` becomes `setAttribute("onClick", fn)` and never
+  runs. Clickable elements are `Pressable` (`components/Pressable.tsx`, adds the listener after render).
 - In `AppView` subclasses `this.props` is not visible to the type checker: take what you need from the constructor
   argument and keep it in a field. Plain `DisplayComponent`s can use `this.props`.
 - `TTButton` renders tiny; the app uses its own `.rb-button` divs.

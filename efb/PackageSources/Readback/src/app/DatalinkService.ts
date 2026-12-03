@@ -7,6 +7,7 @@ import {
   HttpTransport,
   IncomingMessage,
   Poller,
+  StandardResponse,
   systemTimer,
   Timer,
 } from "../datalink";
@@ -226,6 +227,14 @@ export class DatalinkService {
     });
   }
 
+  /** Answers a CPDLC uplink (e.g. a departure clearance) with one of the responses its attribute allows */
+  public async respondCpdlc(id: string, response: StandardResponse): Promise<SendResult> {
+    if (this.session.availableResponses(id).indexOf(response) < 0) {
+      return { ok: false, error: `${response} is not possible for this message.` };
+    }
+    return this.formSend(() => this.session.respond(id, response));
+  }
+
   /** Runs a send started by a form: only while connected and one at a time; errors become a text for the user */
   private async formSend(send: () => Promise<void>): Promise<SendResult> {
     const state = this.current.state;
@@ -293,13 +302,15 @@ export class DatalinkService {
   private onMessages(messages: IncomingMessage[]): void {
     for (const message of messages) {
       switch (message.kind) {
-        case "cpdlc":
-          this.session.handleUplink(message.from, message.packet);
+        case "cpdlc": {
+          const uplink = this.session.handleUplink(message.from, message.packet);
           if (this.isPdcReply(message.from)) {
             const text = cpdlcDisplayText(message.packet.text);
-            this.log.add({ kind: "pdc", direction: "in", peer: message.from, text, time: message.time });
+            const time = message.time;
+            this.log.add({ kind: "pdc", direction: "in", peer: message.from, text, time, cpdlcId: uplink.id });
           }
           break;
+        }
         case "telex": {
           const m = message.message;
           const kind = this.isPdcReply(m.peer) ? "pdc" : "telex";
@@ -307,6 +318,10 @@ export class DatalinkService {
           break;
         }
         default:
+          if (message.from.toUpperCase() === "SERVER" && /^info(req)?$/.test(message.type)) {
+            this.log.add({ kind: "info", direction: "in", peer: "SERVER", text: message.text, time: message.time });
+            break;
+          }
           this.log.add({
             kind: "system",
             direction: "in",

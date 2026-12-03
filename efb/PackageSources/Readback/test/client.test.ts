@@ -40,6 +40,25 @@ describe("HoppieClient requests", () => {
     expect(result).toMatchObject({ kind: "metar", icao: "EDDF", text: "EDDF 011150Z 24010KT CAVOK 12/05 Q1015", time: 1000 });
   });
 
+  it("reads Hoppie's 'server info' answer", async () => {
+    const { client, transport } = setup();
+    transport.queue.push("ok {server info {GCLP 031530Z 08005KT 030V110 9999 FEW030 23/16 Q1024 NOSIG}}");
+    const result = await client.requestInfo("metar", "GCLP");
+    expect(result.text).toBe("GCLP 031530Z 08005KT 030V110 9999 FEW030 23/16 Q1024 NOSIG");
+  });
+
+  it("reads an ATIS and a TAF from the live 'acars info' answer", async () => {
+    const { client, transport } = setup();
+    const atis =
+      "NÜRNBERG INFORMATION INFORMATION FOXTROT RECORDED AT 1537Z EDDN 031520Z AUTO 01004KT 9999 OVC016 OVC028 03/01 Q1036 NOSIG ARR RWY 28 DEP RWY 28 TL FL60 RMK DEPARTURE FREQUENCY 122.800 CONFIRM ATIS INFO FOXTROT ON INITIAL CONTACT";
+    transport.queue.push(`ok {acars info {${atis}}}`);
+    const atisResult = await client.requestInfo("ivaoatis", "EDDN");
+    expect(atisResult.text).toBe(atis);
+    transport.queue.push("ok {acars info {TAF EDDN 031100Z 0312/0412 01005KT 9999 OVC016}}");
+    const taf = await client.requestInfo("taf", "EDDN");
+    expect(taf.text).toBe("TAF EDDN 031100Z 0312/0412 01005KT 9999 OVC016");
+  });
+
   it("reads an inforeq answer in message form", async () => {
     const { client, transport } = setup();
     transport.queue.push("ok {SERVER inforeq {TAF EDDF 011100Z 0112/0218 24010KT}}");

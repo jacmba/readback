@@ -149,8 +149,8 @@ export class HoppieClient {
   public async requestInfo(kind: InfoKind, icao: string): Promise<InfoResult> {
     const code = icao.trim().toUpperCase();
     const response = await this.send("inforeq", SERVER, `${kind} ${code}`);
-    // The reply is "ok {text}"; tolerate the message form "ok {SERVER inforeq {text}}" as well
-    const fromMessage = response.messages.find((m) => m.type === "inforeq" || m.type === "telex");
+    // Live answers are "ok {acars info {text}}" (also seen as "ok {server info {text}}"). METAR, TAF and ATIS share this.
+    const fromMessage = response.messages.length > 0 ? response.messages[0] : undefined;
     const text = fromMessage ? fromMessage.packet : response.groups.join("\n");
     return { kind, icao: code, text: text.trim(), time: this.now() };
   }

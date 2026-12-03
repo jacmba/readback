@@ -9,10 +9,13 @@ import {
   VNode,
 } from "@microsoft/msfs-sdk";
 
-import { DepartureClearanceRequest, InfoRequest, MAX_TELEX, normalizeTelex } from "../app/acars";
+import { DepartureClearanceRequest, InfoRequest, MAX_TELEX, normalizeTelex, uplinkStatus } from "../app/acars";
 import { DatalinkService, LinkStatus, SendResult } from "../app/DatalinkService";
 import { entryHeading, LogEntry } from "../app/MessageLog";
+import { MountWhen } from "./MountWhen";
+import { Pressable } from "./Pressable";
 import { formatUtc } from "./SettingsPage";
+import { upperCase } from "./upperCase";
 
 interface MessagesPageProps extends ComponentProps {
   service: DatalinkService;
@@ -38,6 +41,9 @@ export class MessagesPage extends DisplayComponent<MessagesPageProps> {
   private readonly error = Subject.create("");
   private readonly atisAvailable = Subject.create(true);
   private readonly listRef = FSComponent.createRef<HTMLDivElement>();
+  /** Rendered log entries: destroyed before every re-render (their buttons hold listeners) */
+  private logNodes: VNode[] = [];
+  private readonly unsubscribers: Array<() => void> = [];
 
   private readonly telexTo = Subject.create("");
   private readonly telexText = Subject.create("");
@@ -56,11 +62,26 @@ export class MessagesPage extends DisplayComponent<MessagesPageProps> {
     super(props);
     this.status = Subject.create(props.service.snapshot);
     this.online = this.status.map((s) => s.state === "online" || s.state === "error");
-    props.service.status.subscribe((s) => {
+    const onStatus = (s: LinkStatus): void => {
       this.status.set(s);
       const settings = props.service.connectedSettings;
       this.atisAvailable.set(settings === null || settings.atcNetwork !== "none");
-    });
+    };
+    onStatus(props.service.snapshot);
+    this.unsubscribers.push(props.service.status.subscribe(onStatus));
+    for (const model of [
+      this.telexTo,
+      this.telexText,
+      this.station,
+      this.aircraftType,
+      this.departure,
+      this.destination,
+      this.stand,
+      this.atis,
+      this.infoIcao,
+    ]) {
+      upperCase(model);
+    }
     // the station follows the departure airport until the pilot types another one
     let previousDeparture = "";
     this.departure.sub((departure) => {
@@ -72,13 +93,48 @@ export class MessagesPage extends DisplayComponent<MessagesPageProps> {
 
   public onAfterRender(node: VNode): void {
     super.onAfterRender(node);
-    this.renderLog(this.props.service.log.entries);
-    this.props.service.log.changed.subscribe((entries) => this.renderLog(entries));
+    const log = this.props.service.log;
+    this.renderLog(log.entries);
+    this.unsubscribers.push(
+      log.changed.subscribe((entries) => this.renderLog(entries)),
+      this.props.service.session.changed.subscribe(() => this.renderLog(log.entries)),
+    );
+  }
+
+  public destroy(): void {
+    this.unsubscribers.forEach((unsubscribe) => unsubscribe());
+    super.destroy();
+  }
+
+  /** Response buttons of a CPDLC clearance, or the answer once given */
+  private uplinkActions(id: string): VNode | null {
+    const session = this.props.service.session;
+    const message = session.messages.find((m) => m.id === id);
+    if (message === undefined) return null;
+    const status = uplinkStatus(message);
+    const responses = session.availableResponses(id);
+    return (
+      <div class="rb-entry-actions">
+        {status !== null ? <span class="rb-entry-status">{status}</span> : null}
+        {responses.map((response) => (
+          <Pressable
+            class={response === "STANDBY" ? "rb-button rb-button-small" : "rb-button rb-button-primary rb-button-small"}
+            onPress={(): void => {
+              void this.submit(() => this.props.service.respondCpdlc(id, response), () => undefined, false);
+            }}
+          >
+            {response}
+          </Pressable>
+        ))}
+      </div>
+    );
   }
 
   private renderLog(entries: ReadonlyArray<LogEntry>): void {
     const list = this.listRef.getOrDefault();
     if (list === null) return;
+    this.logNodes.forEach((node) => FSComponent.shallowDestroy(node));
+    this.logNodes = [];
     list.innerHTML = "";
     if (entries.length === 0) {
       FSComponent.render(<div class="rb-placeholder">No messages yet.</div>, list);
@@ -86,16 +142,18 @@ export class MessagesPage extends DisplayComponent<MessagesPageProps> {
     }
     for (const entry of entries) {
       const cls = `rb-entry rb-entry-${entry.direction}${entry.read ? "" : " rb-entry-unread"}`;
-      FSComponent.render(
+      const node: VNode = (
         <div class={cls}>
           <div class="rb-entry-head">
             <span class="rb-entry-time">{formatUtc(entry.time)}</span>
             <span class={`rb-entry-kind rb-kind-${entry.kind}`}>{entryHeading(entry)}</span>
           </div>
           <div class="rb-mono">{entry.text}</div>
-        </div>,
-        list,
+          {entry.cpdlcId !== undefined ? this.uplinkActions(entry.cpdlcId) : null}
+        </div>
       );
+      this.logNodes.push(node);
+      FSComponent.render(node, list);
     }
   }
 
@@ -104,7 +162,7 @@ export class MessagesPage extends DisplayComponent<MessagesPageProps> {
     this.form.set(this.form.get() === form ? "none" : form);
   }
 
-  private async submit(send: () => Promise<SendResult>, onSuccess: () => void): Promise<void> {
+  private async submit(send: () => Promise<SendResult>, onSuccess: () => void, closeForm = true): Promise<void> {
     if (this.busy.get()) return;
     this.busy.set(true);
     this.error.set("");
@@ -112,7 +170,7 @@ export class MessagesPage extends DisplayComponent<MessagesPageProps> {
       const result = await send();
       if (result.ok) {
         onSuccess();
-        this.form.set("none");
+        if (closeForm) this.form.set("none");
       } else {
         this.error.set(result.error);
       }
@@ -146,14 +204,14 @@ export class MessagesPage extends DisplayComponent<MessagesPageProps> {
 
   private button(label: string, primary: boolean, enabled: Subscribable<boolean>, action: () => void): VNode {
     return (
-      <div
+      <Pressable
         class={enabled.map((e) => `rb-button${primary ? " rb-button-primary" : ""}${e ? "" : " rb-button-disabled"}`)}
-        onClick={(): void => {
+        onPress={(): void => {
           if (enabled.get()) action();
         }}
       >
         {label}
-      </div>
+      </Pressable>
     );
   }
 
@@ -164,14 +222,14 @@ export class MessagesPage extends DisplayComponent<MessagesPageProps> {
       this.online,
     );
     return (
-      <div
+      <Pressable
         class={cls}
-        onClick={(): void => {
+        onPress={(): void => {
           if (this.online.get()) this.open(form);
         }}
       >
         {label}
-      </div>
+      </Pressable>
     );
   }
 
@@ -194,19 +252,24 @@ export class MessagesPage extends DisplayComponent<MessagesPageProps> {
       this.atisAvailable,
     );
     return (
-      <div
+      <Pressable
         class={cls}
-        onClick={(): void => {
+        onPress={(): void => {
           if (id !== "atis" || this.atisAvailable.get()) this.infoKind.set(id);
         }}
       >
         {label}
-      </div>
+      </Pressable>
     );
   }
 
-  private panel(form: Form, content: VNode): VNode {
-    return <div class={this.form.map((f) => (f === form ? "rb-card" : "rb-card rb-hidden"))}>{content}</div>;
+  private panel(form: Form, content: () => VNode): VNode {
+    const open = this.form.map((f) => f === form);
+    return (
+      <div class={open.map((on) => (on ? "rb-card" : "rb-hidden"))}>
+        <MountWhen when={open} render={content} />
+      </div>
+    );
   }
 
   public render(): VNode {
@@ -226,8 +289,7 @@ export class MessagesPage extends DisplayComponent<MessagesPageProps> {
           {this.action("info", "Weather / ATIS")}
         </div>
 
-        {this.panel(
-          "telex",
+        {this.panel("telex", () => (
           <div>
             {this.field("To", this.telexTo, "Callsign or station, e.g. EDDF")}
             <div class="rb-field">
@@ -236,11 +298,10 @@ export class MessagesPage extends DisplayComponent<MessagesPageProps> {
               <div class={counterClass}>{counter}</div>
             </div>
             <div class="rb-actions">{this.button("Send", true, canSend, () => this.sendTelex())}</div>
-          </div>,
-        )}
+          </div>
+        ))}
 
-        {this.panel(
-          "clearance",
+        {this.panel("clearance", () => (
           <div>
             <div class="rb-grid">
               {this.field("Departure", this.departure, "ICAO, e.g. EGKK")}
@@ -254,11 +315,10 @@ export class MessagesPage extends DisplayComponent<MessagesPageProps> {
               The clearance comes back as a telex or as a CPDLC message, depending on the controller.
             </div>
             <div class="rb-actions">{this.button("Request", true, canSend, () => this.requestClearance())}</div>
-          </div>,
-        )}
+          </div>
+        ))}
 
-        {this.panel(
-          "info",
+        {this.panel("info", () => (
           <div>
             <div class="rb-field">
               <div class="rb-label">Report</div>
@@ -269,8 +329,8 @@ export class MessagesPage extends DisplayComponent<MessagesPageProps> {
             </div>
             {this.field("Airport", this.infoIcao, "ICAO, e.g. EDDF")}
             <div class="rb-actions">{this.button("Request", true, canSend, () => this.requestInfo())}</div>
-          </div>,
-        )}
+          </div>
+        ))}
 
         <div class={this.error.map((e) => (e !== "" ? "rb-error rb-form-error" : "rb-error rb-hidden"))}>
           {this.error}

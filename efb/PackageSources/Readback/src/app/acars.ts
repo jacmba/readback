@@ -1,4 +1,4 @@
-import { InfoKind } from "../datalink";
+import { CpdlcMessage, InfoKind } from "../datalink";
 import { atisRequest, normalizeCallsign, ReadbackSettings } from "./settings";
 
 /** ACARS messages are short: longer telexes are refused before sending */
@@ -76,6 +76,20 @@ export function validateDepartureClearance(request: DepartureClearanceRequest): 
   }
   if (!/^[A-Z]$/.test(request.atis.trim().toUpperCase())) problems.push("Enter the ATIS letter.");
   return problems;
+}
+
+/** State line under a CPDLC uplink in the log: what was answered, or null while it waits / needs nothing */
+export function uplinkStatus(message: CpdlcMessage): string | null {
+  switch (message.state) {
+    case "answered":
+      return message.answer !== undefined ? `${message.answer} SENT` : "ANSWERED";
+    case "timed-out":
+      return "NO RESPONSE (TIMED OUT)";
+    case "open":
+      return message.standby === true ? "STANDBY SENT" : null;
+    default:
+      return null;
+  }
 }
 
 export function buildPdcRequest(callsign: string, request: DepartureClearanceRequest): string {

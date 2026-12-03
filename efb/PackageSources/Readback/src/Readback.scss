@@ -96,6 +96,7 @@ $bad: #f87171;
   border: 1px solid $line;
   border-radius: 8px;
   color: $muted;
+  cursor: pointer;
 }
 
 .rb-choice-active {
@@ -138,6 +139,7 @@ $bad: #f87171;
   color: $accent;
   font-size: 20px;
   letter-spacing: 1px;
+  cursor: pointer;
 }
 
 .rb-button-primary {
@@ -183,6 +185,7 @@ $bad: #f87171;
   padding: 16px 32px;
   color: $muted;
   border-bottom: 3px solid transparent;
+  cursor: pointer;
 }
 
 .rb-tab-active {
@@ -192,23 +195,22 @@ $bad: #f87171;
 
 .rb-content {
   flex-grow: 1;
-  position: relative;
+  min-height: 0;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .rb-page {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  flex-grow: 1;
+  min-height: 0;
   padding: 24px;
-  // pages longer than the tablet scroll (mouse wheel / drag)
   overflow-y: auto;
 }
 
 .rb-hidden {
-  display: none;
+  display: none !important;
+  pointer-events: none;
 }
 
 .rb-page-title {
@@ -304,6 +306,24 @@ $bad: #f87171;
 
 .rb-kind-system {
   color: $muted;
+}
+
+.rb-entry-actions {
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.rb-entry-status {
+  margin-right: 16px;
+  color: $ok;
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+
+.rb-button-small {
+  padding: 8px 20px;
+  font-size: 18px;
 }
 
 // datalink text: upper case, monospaced, long lines wrap

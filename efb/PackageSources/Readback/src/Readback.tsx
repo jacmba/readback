@@ -17,6 +17,7 @@ import { DatalinkService, LinkStatus } from "./app/DatalinkService";
 import { LogEntry } from "./app/MessageLog";
 import { KeyValueStore } from "./app/settings";
 import { MessagesPage } from "./components/MessagesPage";
+import { Pressable } from "./components/Pressable";
 import { SettingsPage } from "./components/SettingsPage";
 import { XhrTransport } from "./datalink";
 
@@ -83,22 +84,29 @@ class ReadbackView extends AppView<ReadbackViewProps> {
   /** Settings first while not connected */
   private readonly activeTab: Subject<Tab>;
   private readonly unread: Subject<number>;
+  private readonly messagesHost = FSComponent.createRef<HTMLDivElement>();
+  private messagesView: VNode | null = null;
+  private previousTab: Tab;
 
   constructor(props: ReadbackViewProps) {
     super(props);
     this.service = props.service;
     this.status = Subject.create<LinkStatus>(props.service.snapshot);
     this.activeTab = Subject.create<Tab>(props.service.connected ? "messages" : "settings");
+    this.previousTab = this.activeTab.get();
     this.unread = Subject.create(props.service.log.unreadCount);
     props.service.status.subscribe((s) => this.status.set(s));
     props.service.log.changed.subscribe(() => this.unread.set(this.service.log.unreadCount));
-    // entries are read once the pilot has seen them: when the Messages tab is left (new ones stay highlighted while
-    // the tab is open)
-    let previous = this.activeTab.get();
+  }
+
+  public onAfterRender(node: VNode): void {
+    super.onAfterRender(node);
     this.activeTab.sub((tab) => {
-      if (previous === "messages" && tab !== "messages") this.service.log.markAllRead();
-      previous = tab;
-    });
+      if (tab === "messages") this.mountMessages();
+      else this.unmountMessages();
+      if (this.previousTab === "messages" && tab !== "messages") this.service.log.markAllRead();
+      this.previousTab = tab;
+    }, true);
   }
 
   public onPause(): void {
@@ -116,16 +124,16 @@ class ReadbackView extends AppView<ReadbackViewProps> {
         </div>
         <div class="rb-tabs">
           {TABS.map((tab) => (
-            <div
+            <Pressable
               class={this.activeTab.map((active) => (active === tab.id ? "rb-tab rb-tab-active" : "rb-tab"))}
-              onClick={(): void => this.activeTab.set(tab.id)}
+              onPress={(): void => this.activeTab.set(tab.id)}
             >
               {tab.id === "messages" ? this.unread.map((n) => (n > 0 ? `${tab.label} (${n})` : tab.label)) : tab.label}
-            </div>
+            </Pressable>
           ))}
         </div>
         <div class="rb-content">
-          {this.page("messages", <MessagesPage service={this.service} />)}
+          {this.page("messages", <div class="rb-messages-host" ref={this.messagesHost} />)}
           {this.page("cpdlc", <div class="rb-placeholder">Log on to a station to exchange clearances and requests.</div>)}
           {this.page("settings", <SettingsPage service={this.service} store={simStore} />)}
         </div>
@@ -135,6 +143,23 @@ class ReadbackView extends AppView<ReadbackViewProps> {
 
   private page(id: Tab, content: VNode): VNode {
     return <div class={this.activeTab.map((active) => (active === id ? "rb-page" : "rb-page rb-hidden"))}>{content}</div>;
+  }
+
+  private mountMessages(): void {
+    if (this.messagesView !== null) return;
+    const host = this.messagesHost.getOrDefault();
+    if (host === null) return;
+    const view: VNode = <MessagesPage service={this.service} />;
+    this.messagesView = view;
+    FSComponent.render(view, host);
+  }
+
+  private unmountMessages(): void {
+    if (this.messagesView === null) return;
+    FSComponent.shallowDestroy(this.messagesView);
+    const host = this.messagesHost.getOrDefault();
+    if (host !== null) host.innerHTML = "";
+    this.messagesView = null;
   }
 }
 

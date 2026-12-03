@@ -18,6 +18,8 @@ export interface LogEntry {
   /** Epoch milliseconds */
   time: number;
   read: boolean;
+  /** CPDLC uplink of the session this entry shows (a clearance that may need WILCO / UNABLE) */
+  cpdlcId?: string;
 }
 
 export const MAX_LOG_ENTRIES = 200;

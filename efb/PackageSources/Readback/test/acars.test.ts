@@ -6,9 +6,11 @@ import {
   isIcao,
   MAX_TELEX,
   normalizeTelex,
+  uplinkStatus,
   validateDepartureClearance,
   validateTelex,
 } from "../src/app/acars";
+import { CpdlcMessage } from "../src/datalink";
 import { defaultSettings } from "../src/app/settings";
 
 const PDC: DepartureClearanceRequest = {
@@ -59,6 +61,16 @@ describe("departure clearance", () => {
     expect(buildPdcRequest("tst123", PDC)).toBe(
       "REQUEST PREDEP CLEARANCE TST123 A320 TO LEPA AT EGKK STAND 49 ATIS Y",
     );
+  });
+
+  it("describes the state of a CPDLC uplink", () => {
+    const base: CpdlcMessage = {
+      id: "c1", direction: "uplink", station: "EGKK", min: 1, mrn: null, ra: "WU", text: "CLEARED", time: 0, state: "open",
+    };
+    expect(uplinkStatus(base)).toBeNull();
+    expect(uplinkStatus({ ...base, standby: true })).toBe("STANDBY SENT");
+    expect(uplinkStatus({ ...base, state: "answered", answer: "WILCO" })).toBe("WILCO SENT");
+    expect(uplinkStatus({ ...base, state: "timed-out" })).toContain("TIMED OUT");
   });
 
   it("validates the form", () => {

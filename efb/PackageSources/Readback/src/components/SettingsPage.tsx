@@ -12,6 +12,8 @@ import {
   ReadbackSettings,
   saveSettings,
 } from "../app/settings";
+import { Pressable } from "./Pressable";
+import { upperCase } from "./upperCase";
 
 interface SettingsPageProps extends ComponentProps {
   service: DatalinkService;
@@ -64,6 +66,7 @@ export class SettingsPage extends DisplayComponent<SettingsPageProps> {
     this.hoppieLogon = Subject.create(s.hoppieLogon);
     this.sayIntentionsKey = Subject.create(s.sayIntentionsKey);
     this.callsign = Subject.create(s.callsign);
+    upperCase(this.callsign);
     this.status = Subject.create(props.service.snapshot);
     this.connected = this.status.map((st) => st.state !== "offline");
     props.service.status.subscribe((status) => this.status.set(status));
@@ -110,14 +113,14 @@ export class SettingsPage extends DisplayComponent<SettingsPageProps> {
       this.connected,
     );
     return (
-      <div
+      <Pressable
         class={cls}
-        onClick={(): void => {
+        onPress={(): void => {
           if (!this.connected.get()) subject.set(id);
         }}
       >
         {label}
-      </div>
+      </Pressable>
     );
   }
 
@@ -136,14 +139,14 @@ export class SettingsPage extends DisplayComponent<SettingsPageProps> {
 
   private button(label: string, primary: boolean, enabled: Subscribable<boolean>, action: () => void): VNode {
     return (
-      <div
+      <Pressable
         class={enabled.map((e) => `rb-button${primary ? " rb-button-primary" : ""}${e ? "" : " rb-button-disabled"}`)}
-        onClick={(): void => {
+        onPress={(): void => {
           if (enabled.get()) action();
         }}
       >
         {label}
-      </div>
+      </Pressable>
     );
   }
 

@@ -22,11 +22,11 @@ Milestone 4 was written on top of `6a76be8` (handoff to Cursor). 113 unit tests,
 - The Settings page scrolls with the mouse wheel inside the EFB (`overflow-y: auto` on `.rb-page`).
 - While connected, the fields become read-only values and the secret is masked.
 - The new `.rb-button` buttons and the ATC network selector look right.
-- Milestone 4: a METAR / TAF / ATIS request shows request and answer in Messages; a telex to your own callsign comes
-  back in the log; the unread count shows on the tab and the entries are highlighted until the tab is left; an EFB
-  notification appears for an incoming telex (also while another EFB app is open); the forms' TextBoxes capture the
-  keyboard; a departure clearance request reaches a staffed station (VATSIM, TopSky) and its answer is logged as
-  CLEARANCE.
+- Buttons, choices and tabs respond (they never did since `89fcb51`: FSComponent ignores `onClick`, now `Pressable`). A METAR /
+  TAF / ATIS request shows request and answer in Messages; a telex to your own callsign comes back in the log; the
+  unread count shows on the tab and the entries are highlighted until the tab is left; an EFB notification appears
+  for an incoming telex (also while another EFB app is open); the forms' TextBoxes capture the keyboard; a departure
+  clearance request reaches a staffed station (VATSIM, TopSky) and its answer is logged as CLEARANCE.
 
 ### Protocol facts not confirmed against live traffic
 
@@ -36,7 +36,6 @@ magknight docs). Confirm with a real controller (VATSIM/IVAO) before closing mil
 - CPDLC packet layout `/data2/<MIN>/<MRN>/<RA>/<text>`, RA values `WU AN R NE Y N`, `@` as line feed/field marker.
 - Station texts: `LOGON ACCEPTED`, `NEXT DATA AUTHORITY`, `HANDOVER`, `SERVICE TERMINATED`.
 - Our responses: RA `N`, MRN = the uplink's MIN; MIN counter 1..63 reset on each logon.
-- Shape of the `inforeq` answer (`ok {text}` assumed; `ok {SERVER inforeq {text}}` tolerated).
 - SayIntentions returns some errors as JSON (`{"error":"Missing fields"}`), parsed as an invalid response.
 
 ## Architecture in one minute
@@ -64,8 +63,13 @@ magknight docs). Confirm with a real controller (VATSIM/IVAO) before closing mil
 - **PDC format verified** (2026-12-03): `REQUEST PREDEP CLEARANCE <CALLSIGN> <TYPE> TO <DEST> AT <DEP> STAND <STAND>
   ATIS <X>`, one line, telex to the station (usually the departure ICAO). Same in EasyCPDLC, magknight's 787 docs, the
   TopSky DCL manual and a VATSIM Hoppie log, where EGLL answered with a CPDLC uplink (RA `R`). Telexes and uplinks
-  of the station within 30 min of the request are logged as CLEARANCE; answering the uplink (ROGER) needs the CPDLC
-  tab of milestone 5.
+  of the station within 30 min of the request are logged as CLEARANCE; a clearance uplink shows its response buttons
+  (WILCO / UNABLE / STANDBY, ROGER …) in the log entry (`service.respondCpdlc`, no logon needed), then the answer sent.
+- **`inforeq` answer confirmed** (IVAO, 2026-12-03, METAR GCLP and ATIS EDDN): `ok {acars info {<text>}}`. METAR, TAF and
+  ATIS share `client.requestInfo`, which takes the packet of the first message whatever its type (`acars info`,
+  `server info`, …) or the bare group (`ok {text}`).
+- Text inputs are forced to upper case (`components/upperCase.ts`), except the Hoppie logon code and the
+  SayIntentions key, which are case-sensitive.
 - Not done (v1.x): prefill of departure / destination / type from SimVars or SimBrief.
 
 Done when: tests + build green (yes), and in the sim a METAR request shows the METAR and a telex to your own callsign

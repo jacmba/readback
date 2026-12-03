@@ -45,7 +45,8 @@ choose it. METAR/TAF work on every network.
 ## inforeq
 
 Packet `<request> <ICAO>` with request `metar`, `taf`, `shorttaf`, `vatatis`, `peatis`, `ivaoatis` (no generic
-`atis`). The answer comes in the same HTTP response (*de facto* shape `ok {text}`).
+`atis`). The answer comes in the same HTTP response. Live shape (IVAO, 2026-12-03, METAR and ATIS):
+`ok {acars info {<text>}}`; `ok {server info {<text>}}` and a bare `ok {<text>}` are tolerated. METAR, TAF and ATIS share it.
 
 ## CPDLC (*de facto*)
 

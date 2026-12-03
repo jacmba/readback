@@ -244,6 +244,33 @@ describe("DatalinkService ACARS", () => {
       ]);
     });
 
+    it("answers a CPDLC clearance with WILCO", async () => {
+      const { service, transport, timer } = setup();
+      await service.connect(SETTINGS);
+      await service.requestDepartureClearance(PDC);
+      transport.queue.push("ok {EGKK cpdlc {/data2/1//WU/CLEARED TO @ZZZZ@ VIA @SID1A@ SQUAWK @1234@}}");
+      await timer.advance(20000);
+      const entry = service.log.entries[0];
+      expect(entry).toMatchObject({ kind: "pdc", text: "CLEARED TO ZZZZ VIA SID1A SQUAWK 1234" });
+      const id = entry.cpdlcId!;
+      expect(service.session.availableResponses(id)).toEqual(["WILCO", "UNABLE", "STANDBY"]);
+      expect((await service.respondCpdlc(id, "ROGER")).ok).toBe(false);
+      const answer = service.respondCpdlc(id, "WILCO");
+      await timer.advance(MIN_SEND_GAP_MS);
+      expect(await answer).toEqual({ ok: true });
+      const last = transport.requests[transport.requests.length - 1].fields;
+      expect(last).toMatchObject({ to: "EGKK", type: "cpdlc" });
+      expect(last.packet).toMatch(/^\/data2\/\d+\/1\/N\/WILCO$/);
+      expect(service.session.availableResponses(id)).toEqual([]);
+    });
+
+    it("logs an info answer delivered by poll", async () => {
+      const { service, transport } = setup();
+      transport.queue.push("ok {server info {GCLP 031530Z 08005KT 9999 FEW030 23/16 Q1024}}");
+      await service.connect(SETTINGS);
+      expect(service.log.entries[0]).toMatchObject({ kind: "info", direction: "in", text: "GCLP 031530Z 08005KT 9999 FEW030 23/16 Q1024" });
+    });
+
     it("stops matching the station's messages after the reply window", async () => {
       const { service, transport, timer } = setup();
       await service.connect(SETTINGS);
