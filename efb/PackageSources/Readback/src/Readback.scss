@@ -6,6 +6,8 @@ $text: #e6edf3;
 $muted: #8b9bb0;
 $accent: #22d3ee; // datalink cyan
 $ok: #34d399;
+$amber: #f5a623;
+$bad: #f87171;
 
 .rb-app {
   display: flex;
@@ -37,13 +39,98 @@ $ok: #34d399;
   letter-spacing: 4px;
 }
 
-.rb-status {
+.rb-badge {
   padding: 6px 14px;
   border: 1px solid $muted;
   border-radius: 6px;
   color: $muted;
   font-size: 18px;
   letter-spacing: 2px;
+}
+
+.rb-badge-connecting {
+  border-color: $amber;
+  color: $amber;
+}
+
+.rb-badge-online {
+  border-color: $ok;
+  color: $ok;
+}
+
+.rb-badge-error {
+  border-color: $bad;
+  color: $bad;
+}
+
+// Settings page
+.rb-settings {
+  max-width: 720px;
+}
+
+.rb-field {
+  margin-bottom: 22px;
+}
+
+.rb-label {
+  margin-bottom: 8px;
+  color: $muted;
+  font-size: 18px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.rb-hint {
+  margin-top: 6px;
+  color: $muted;
+  font-size: 16px;
+}
+
+.rb-choices {
+  display: flex;
+}
+
+.rb-choice {
+  padding: 12px 28px;
+  margin-right: 12px;
+  border: 1px solid $line;
+  border-radius: 8px;
+  color: $muted;
+}
+
+.rb-choice-active {
+  border-color: $accent;
+  color: $accent;
+}
+
+.rb-actions {
+  display: flex;
+  margin: 8px 0 20px 0;
+
+  > * {
+    margin-right: 16px;
+  }
+}
+
+.rb-status-line {
+  color: $muted;
+}
+
+.rb-status-online {
+  color: $ok;
+}
+
+.rb-status-connecting {
+  color: $amber;
+}
+
+.rb-status-error {
+  color: $bad;
+}
+
+.rb-error {
+  margin-top: 8px;
+  color: $bad;
 }
 
 .rb-tabs {
