@@ -130,7 +130,12 @@ class ReadbackView extends AppView<ReadbackViewProps> {
               class={this.activeTab.map((active) => (active === tab.id ? "rb-tab rb-tab-active" : "rb-tab"))}
               onPress={(): void => this.activeTab.set(tab.id)}
             >
-              {tab.id === "messages" ? this.unread.map((n) => (n > 0 ? `${tab.label} (${n})` : tab.label)) : tab.label}
+              <span>{tab.label}</span>
+              {tab.id === "messages" ? (
+                <span class={this.unread.map((n) => (n > 0 ? "rb-tab-count" : "rb-tab-count rb-hidden"))}>
+                  {this.unread.map((n) => (n > 99 ? "99+" : `${n}`))}
+                </span>
+              ) : null}
             </Pressable>
           ))}
         </div>

@@ -21,6 +21,7 @@ $bad: #f87171;
 
 .rb-header {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   padding: 16px 24px;
   border-bottom: 1px solid $line;
@@ -175,17 +176,42 @@ $bad: #f87171;
   color: $bad;
 }
 
+// The tab row never changes size: it does not shrink in the column (flex-shrink: 0), has a fixed height, and every
+// tab a fixed width, so neither the active tab nor the unread counter moves anything.
+$tabs-height: 64px;
+
 .rb-tabs {
   display: flex;
+  flex-shrink: 0;
+  height: $tabs-height;
   background-color: $panel;
   border-bottom: 1px solid $line;
 }
 
 .rb-tab {
-  padding: 16px 32px;
+  display: flex;
+  flex: 0 0 220px;
+  box-sizing: border-box;
+  height: $tabs-height;
+  align-items: center;
+  justify-content: center;
   color: $muted;
+  white-space: nowrap;
   border-bottom: 3px solid transparent;
   cursor: pointer;
+}
+
+// unread counter of the Messages tab: a pill next to the label, inside the fixed width
+.rb-tab-count {
+  min-width: 18px;
+  padding: 2px 8px;
+  margin-left: 10px;
+  border-radius: 14px;
+  background-color: $amber;
+  color: $bg;
+  font-size: 16px;
+  line-height: 20px;
+  text-align: center;
 }
 
 .rb-tab-active {
