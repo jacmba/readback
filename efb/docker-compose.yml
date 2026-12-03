@@ -12,5 +12,14 @@ services:
       - node_modules:/efb/PackageSources/Readback/node_modules
     command: sh -c "npm install --no-audit --no-fund && npm run build"
 
+  # unit tests (Vitest, no EFB or simulator needed): docker compose -f efb/docker-compose.yml run --rm test
+  test:
+    image: node:20-bookworm-slim
+    working_dir: /efb/PackageSources/Readback
+    volumes:
+      - ./:/efb
+      - node_modules:/efb/PackageSources/Readback/node_modules
+    command: sh -c "npm install --no-audit --no-fund && npm test"
+
 volumes:
   node_modules:

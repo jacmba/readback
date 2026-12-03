@@ -5,7 +5,9 @@
 #   3. Packages\jacinsoft-readback: html_ui\efb_ui\efb_apps\Readback + manifest.json + layout.json
 # Usage: powershell -ExecutionPolicy Bypass -File efb\build.ps1 [-Sdk "C:\MSFS 2024 SDK"]
 param(
-    [string]$Sdk = "C:\MSFS 2024 SDK"
+    [string]$Sdk = "C:\MSFS 2024 SDK",
+    # runs the unit tests (Vitest, in the Node.js container) instead of building the package
+    [switch]$Test
 )
 
 $ErrorActionPreference = "Stop"
@@ -51,6 +53,16 @@ if (-not (Test-Path (Join-Path $sdkCopy "efb_api"))) {
     New-Item -ItemType Directory -Force $sdkCopy | Out-Null
     Copy-Item -Recurse (Join-Path $sample "efb_api") $sdkCopy
     Copy-Item -Recurse (Join-Path $sample "vendor") $sdkCopy
+}
+
+# -Test: unit tests only
+if ($Test) {
+    $ErrorActionPreference = "Continue"
+    & docker compose -f (Join-Path $root "docker-compose.yml") run --rm test
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = "Stop"
+    if ($code -ne 0) { Write-Error "The unit tests failed"; exit 1 }
+    exit 0
 }
 
 # 2. bundle in the Node.js container
