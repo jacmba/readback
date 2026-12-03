@@ -13,7 +13,7 @@ Development so far was done with Claude Code; it continues in Cursor from here. 
 | 5. CPDLC: logon/logoff, uplinks and responses, requests | **Next** |
 | 6. Notifications and keyboard capture checked in the sim | To do |
 | 7. Installer, icon, branding | Done (`installer/`, `branding/`) |
-| 8. User manual and release 1.0 | To do |
+| 8. User manual and release 1.0 | Manual done (`docs/manual/`, in the installer); release pending the code-signing certificate |
 
 Milestone 4 was written on top of `6a76be8` (handoff to Cursor). 113 unit tests, installer 23 tests, all green.
 
@@ -102,10 +102,11 @@ polling continues in the background, behaviour when the network drops (badge NO 
 
 ## Milestone 8 — Manual and release
 
-- User manual like Virtual Crew's: see the read-only reference `D:\projects\virtualcrew\docs\manual\` (HTML + CSS +
-  `build_manual.py` → PDF). The installer already offers a Start-menu shortcut when the payload contains
-  `Readback\Readback-Manual.pdf`: add the PDF to the staging in `scripts\package.ps1`.
-- Version in `efb/PackageSources/Readback/package.json` (read by `package.ps1`).
+- User manual in `docs/manual/` (see its README): `python docs\manual\build_manual.py` → `build\manual\Readback-Manual.pdf`.
+  `scripts\package.ps1` builds it into the payload (`Readback\Readback-Manual.pdf`), so the installer offers the Start
+  menu shortcut. Update the manual with every user-visible change (CPDLC tab in milestone 5).
+- Release: `package.ps1 -Sign` once the Certum certificate is installed. Version in
+  `efb/PackageSources/Readback/package.json`.
 
 ## v1.x backlog
 

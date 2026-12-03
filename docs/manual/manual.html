@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readback for MSFS 2024 - User manual</title>
+<meta name="author" content="Jacinto Mba Cantero (Jacinsoft)">
+<meta name="description" content="User manual of Readback for MSFS 2024, version {{VERSION}}">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<!--FRONT-->
+<div class="cover">
+  <div class="photo"></div>
+  <div class="shade"></div>
+  <div class="content">
+    <img class="logo" src="images/readback-256.png" alt="Readback">
+    <div class="eyebrow">User manual</div>
+    <h1 class="title">Readback<br>for MSFS 2024</h1>
+    <div class="subtitle">ACARS &amp; CPDLC for every aircraft, in the native EFB</div>
+    <div class="rule"></div>
+    <div class="version">Version <span>{{VERSION}}</span></div>
+  </div>
+  <div class="foot">
+    <div>
+      <img src="images/jacinsoft-white-256.png" alt="Jacinsoft">
+      <div class="by">Jacinsoft</div>
+      Copyright &copy; 2026 Jacinto Mba Cantero (Jacinsoft)<br>
+      Free software, GNU GPL version 3 or later
+    </div>
+    <div style="text-align:right">Telex, departure clearances, ATIS, METAR, TAF<br>and CPDLC over Hoppie and SayIntentions</div>
+  </div>
+</div>
+
+<nav class="toc" id="contents">
+  <h1>Contents</h1>
+  <!--TOC-->
+</nav>
+<!--/FRONT-->
+
+<!-- ============================================================ 1 -->
+<section class="chapter" id="introduction">
+<h1>Introduction</h1>
+
+<h2 id="what-is">What is Readback</h2>
+<p>Readback is an app for the <strong>electronic flight bag (EFB)</strong> of Microsoft Flight Simulator 2024. It gives
+<strong>every aircraft</strong> a datalink: you can exchange free-text messages (telex) with other pilots and controllers,
+request your departure clearance, get the ATIS, METAR and TAF of any airport, and receive and answer the CPDLC messages
+that a controller sends you, all without leaving the cockpit.</p>
+<p>Because it lives in the EFB of the simulator, it works the same in an airliner, a business jet or a light aircraft,
+whether or not the aircraft has its own ACARS. It needs no program running outside the simulator.</p>
+
+<h2 id="networks">The networks</h2>
+<p>Readback does not run its own network. It connects to one of these:</p>
+<table>
+<thead><tr><th class="w25">Network</th><th>What it is</th></tr></thead>
+<tbody>
+<tr><td>Hoppie ACARS</td><td>The free datalink network used by online pilots and controllers of <strong>VATSIM</strong> and
+<strong>IVAO</strong>. You need a free <em>logon code</em>, which you get by registering at
+<span class="mono">www.hoppie.nl/acars</span>.</td></tr>
+<tr><td>SayIntentions</td><td>The AI air traffic control service SayIntentions.AI, which answers datalink messages with its
+own AI controllers. You need a SayIntentions account and its <em>API key</em>.</td></tr>
+</tbody>
+</table>
+
+<h2 id="concepts">Concepts</h2>
+<table>
+<thead><tr><th class="w20">Term</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>ACARS</td><td>Aircraft Communications Addressing and Reporting System: the datalink that carries short text messages
+between aircraft and ground stations. In Readback: telex, departure clearance and weather requests.</td></tr>
+<tr><td>CPDLC</td><td>Controller&ndash;Pilot Data Link Communications: clearances and requests exchanged as text instead of by
+voice. Many messages need an answer (WILCO, UNABLE, ROGER&hellip;).</td></tr>
+<tr><td>Telex</td><td>A free-text message to another callsign or station.</td></tr>
+<tr><td>PDC / DCL</td><td>Pre-departure clearance / departure clearance: your IFR clearance delivered by datalink instead of
+by voice.</td></tr>
+<tr><td>Callsign</td><td>Your address on the network for this flight, for example <span class="mono">IBE3456</span>. Messages
+to that callsign reach you.</td></tr>
+<tr><td>Station</td><td>A controller or ground station, usually addressed by an ICAO code (<span class="mono">EDDF</span>) or
+a sector name.</td></tr>
+</tbody>
+</table>
+
+<div class="note">
+<p>This version covers ACARS and the answers to the CPDLC messages that controllers send you. The CPDLC logon to a
+controller (and the requests you send from it) comes in a later version: the <strong>CPDLC</strong> tab is already
+there, waiting for it.</p>
+</div>
+</section>
+
+<!-- ============================================================ 2 -->
+<section class="chapter" id="requirements">
+<h1>Requirements</h1>
+<ul>
+  <li>A PC with 64-bit <strong>Windows 10 or 11</strong>.</li>
+  <li><strong>Microsoft Flight Simulator 2024</strong> (Microsoft Store or Steam). Readback does not run on Xbox.</li>
+  <li>An Internet connection while you fly.</li>
+  <li>An account on one of the networks: a <strong>Hoppie logon code</strong> (free), or a <strong>SayIntentions</strong>
+  account with its API key.</li>
+  <li>To talk to real people: a flight connected to <strong>VATSIM</strong> or <strong>IVAO</strong>, with controllers that
+  use Hoppie. METAR and TAF requests work at any time, with or without online controllers.</li>
+</ul>
+<p>Readback is free. It does not need administrator rights, and it does not install anything outside the Community folder
+of the simulator and its own folder.</p>
+</section>
+
+<!-- ============================================================ 3 -->
+<section class="chapter" id="installation">
+<h1>Installation</h1>
+
+<h2 id="installer">With the installer</h2>
+<p>Close Microsoft Flight Simulator 2024 and run <span class="mono">ReadbackSetup-&lt;version&gt;.exe</span>. The wizard
+has four pages:</p>
+<ol>
+  <li><strong>Welcome</strong>: what is going to be installed.</li>
+  <li><strong>Installation options</strong>: the simulator found on your PC (Microsoft Store or Steam), the
+  <em>install folder</em> (uninstaller, license and this manual; by default
+  <span class="mono">%LOCALAPPDATA%\Programs\Readback</span>) and the <em>Community folder</em> of the simulator, read
+  from its settings. You can change both with <span class="btn sec">Browse&hellip;</span>.</li>
+  <li><strong>Progress</strong>: the package is copied.</li>
+  <li><strong>Finish</strong>: where Readback was installed, with the option to add this manual to the Start menu.</li>
+</ol>
+
+<div class="fig-row">
+  <figure id="fig-setup-welcome">
+    <img src="images/screens/installer-welcome.png" alt="Welcome page of the installer">
+    <figcaption>Figure #. The welcome page of the installer.</figcaption>
+  </figure>
+  <figure id="fig-setup-finish">
+    <img src="images/screens/installer-finish.png" alt="Finish page of the installer">
+    <figcaption>Figure #. Installation complete.</figcaption>
+  </figure>
+</div>
+
+<p>No administrator rights are needed: everything is installed for your Windows user. If Readback is already installed, the
+installer <strong>updates it in place</strong>; you do not need to uninstall the old version first.</p>
+
+<div class="warn">
+<p>Close the simulator before you install, update or uninstall. MSFS reads the Community folder when it starts, and a
+running simulator keeps the files of the package open.</p>
+</div>
+
+<h2 id="manual-install">Manual installation</h2>
+<p>If you prefer not to use the installer, the package can be copied by hand:</p>
+<ol>
+  <li>Close the simulator.</li>
+  <li>Copy the folder <span class="mono">jacinsoft-readback</span> to the Community folder of MSFS 2024. If an older
+  <span class="mono">jacinsoft-readback</span> folder is there, delete it first.</li>
+  <li>Start the simulator.</li>
+</ol>
+<table>
+<thead><tr><th class="w25">Simulator</th><th>Usual Community folder</th></tr></thead>
+<tbody>
+<tr><td>Microsoft Store</td><td><span class="mono">%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\Packages\Community</span></td></tr>
+<tr><td>Steam</td><td><span class="mono">%APPDATA%\Microsoft Flight Simulator 2024\Packages\Community</span></td></tr>
+</tbody>
+</table>
+<p>If you chose another place when you installed the simulator, the line <span class="mono">InstalledPackagesPath</span> of
+the file <span class="mono">UserCfg.opt</span> (in the <span class="mono">LocalCache</span> or
+<span class="mono">Microsoft Flight Simulator 2024</span> folder above) tells where it is.</p>
+
+<h2 id="uninstall">Uninstall</h2>
+<p>Uninstall Readback from Windows <strong>Settings &rsaquo; Apps &rsaquo; Installed apps</strong>. The uninstaller removes
+the package from the Community folder, the install folder and the Start menu shortcut. If you installed by hand, close the
+simulator and delete the <span class="mono">jacinsoft-readback</span> folder from Community.</p>
+<p>Your settings (network, callsign&hellip;) are stored by the simulator itself and stay there; they are not used by
+anything else.</p>
+</section>
+
+<!-- ============================================================ 4 -->
+<section class="chapter" id="first-start">
+<h1>First start and settings</h1>
+
+<h2 id="opening">Opening Readback</h2>
+<p>Load a flight in any aircraft, open the EFB of the simulator and choose the <strong>Readback</strong> app (white icon
+with two speech bubbles). Readback is started together with the EFB, so it keeps receiving messages while another EFB
+app is in front.</p>
+<p>The app has a header and three tabs:</p>
+
+<div class="efb">
+  <div class="hdr"><img src="images/readback-256.png" alt=""><span class="ttl">READBACK</span><span class="badge on">ONLINE &middot; IBE3456</span></div>
+  <div class="tabs"><span class="tab on">Messages<span class="count">2</span></span><span class="tab">CPDLC</span><span class="tab">Settings</span></div>
+</div>
+<div class="mock-caption">The header: connection badge, and the tabs Messages (with two unread messages), CPDLC and Settings.</div>
+
+<table>
+<thead><tr><th class="w25">Badge</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>OFFLINE</td><td>Not connected. Readback sends and receives nothing.</td></tr>
+<tr><td>CONNECTING</td><td>Readback is checking your logon code or API key with the network.</td></tr>
+<tr><td>ONLINE &middot; <em>callsign</em></td><td>Connected with that callsign. Readback checks for new messages about once
+a minute, and more often for a while after you send something.</td></tr>
+<tr><td>NO LINK</td><td>The last check failed (no Internet, the network did not answer&hellip;). Readback keeps retrying
+on its own, waiting longer between tries; the badge goes back to ONLINE as soon as a check works.</td></tr>
+</tbody>
+</table>
+<p>While Readback is not connected, it opens on the <strong>Settings</strong> tab; once connected, on
+<strong>Messages</strong>.</p>
+
+<h2 id="settings">Settings</h2>
+
+<div class="efb">
+  <div class="hdr"><img src="images/readback-256.png" alt=""><span class="ttl">READBACK</span><span class="badge off">OFFLINE</span></div>
+  <div class="tabs"><span class="tab">Messages</span><span class="tab">CPDLC</span><span class="tab on">Settings</span></div>
+  <div class="body">
+    <div class="card">Not connected.<div class="row" style="margin:1.6mm 0 0"><span class="b pri">Connect</span><span class="b">Disconnect</span></div></div>
+    <div class="lbl">Datalink network</div>
+    <div class="row"><span class="b sel">Hoppie</span><span class="b">SayIntentions</span></div>
+    <div class="lbl">ATC network</div>
+    <div class="row" style="margin-bottom:0"><span class="b sel">VATSIM</span><span class="b">IVAO</span><span class="b">None</span></div>
+    <div class="lbl">Hoppie logon code</div>
+    <div class="in">&nbsp;</div>
+    <div class="hint">Free: register at www.hoppie.nl/acars</div>
+    <div class="lbl">Callsign</div>
+    <div class="in">IBE3456</div>
+  </div>
+</div>
+<div class="mock-caption">The Settings tab, before connecting.</div>
+
+<table>
+<thead><tr><th class="w25">Setting</th><th>What to enter</th></tr></thead>
+<tbody>
+<tr><td>Datalink network</td><td><span class="btn sec">Hoppie</span> or <span class="btn sec">SayIntentions</span>. The
+fields below change with the choice.</td></tr>
+<tr><td>ATC network</td><td>(Hoppie only) <span class="btn sec">VATSIM</span>, <span class="btn sec">IVAO</span> or
+<span class="btn sec">None</span>: the network you fly on. Readback uses it to ask for the ATIS of the right network.
+See the note below.</td></tr>
+<tr><td>Hoppie logon code</td><td>(Hoppie only) Your personal logon code, as received from Hoppie. It is case-sensitive.</td></tr>
+<tr><td>SayIntentions API key</td><td>(SayIntentions only) The API key shown in your SayIntentions.AI account.</td></tr>
+<tr><td>Callsign</td><td>The callsign of this flight: 3 to 8 letters and digits, starting with a letter, for example
+<span class="mono">IBE3456</span>. Use the <strong>same callsign</strong> as on VATSIM or IVAO, so that controllers can
+reach you. Spaces and other characters are removed.</td></tr>
+</tbody>
+</table>
+
+<div class="note">
+<p>On Hoppie, the network your messages belong to (VATSIM, IVAO or none) is a setting of your <strong>Hoppie
+account</strong>, not of Readback: Hoppie only delivers messages between stations of the same network. Set it in
+&ldquo;My ACARS Account&rdquo; at <span class="mono">www.hoppie.nl/acars</span>, and choose the same one in Readback.</p>
+</div>
+
+<h2 id="connecting">Connecting</h2>
+<p>Press <span class="btn">Connect</span>. Readback checks your logon code or API key with the network and, if it is
+accepted, the badge turns <strong>ONLINE</strong> and the status line says, for example, <em>Connected to Hoppie as
+IBE3456. Last check 14:05:12Z.</em> Your settings are saved at that moment and are filled in again on your next flight.</p>
+<p>While connected, the settings cannot be changed, and the logon code or API key is masked (only its first characters
+are shown), so it does not appear on screen or in your streams and screenshots. To change anything, press
+<span class="btn sec">Disconnect</span>, change it and connect again.</p>
+<div class="tip">
+<p>Readback never connects by itself: after you load a new flight, open the Settings tab and press
+<span class="btn">Connect</span>. The fields are already filled in.</p>
+</div>
+<p>If the connection fails, a red line under the status explains why (see <a href="#troubleshooting">Troubleshooting</a>).</p>
+</section>
+
+<!-- ============================================================ 5 -->
+<section class="chapter" id="messages">
+<h1>Messages</h1>
+
+<h2 id="messages-tab">The Messages tab</h2>
+<p>The <strong>Messages</strong> tab holds everything you send and receive during the flight, newest first. On top there
+are three buttons, each opening a form: <span class="btn sec">New telex</span>, <span class="btn sec">Departure
+clearance</span> and <span class="btn sec">Weather / ATIS</span>. Only one form is open at a time; press its button again
+to close it.</p>
+
+<div class="efb">
+  <div class="hdr"><img src="images/readback-256.png" alt=""><span class="ttl">READBACK</span><span class="badge on">ONLINE &middot; IBE3456</span></div>
+  <div class="tabs"><span class="tab on">Messages<span class="count">1</span></span><span class="tab">CPDLC</span><span class="tab">Settings</span></div>
+  <div class="body">
+    <div class="row"><span class="b">New telex</span><span class="b">Departure clearance</span><span class="b">Weather / ATIS</span></div>
+    <div class="entry unread"><div class="meta">14:12:40Z &nbsp; FROM <span class="k">EGKK</span> &middot; <span class="k">CLEARANCE</span></div>
+      <div class="txt">CLEARED TO LEPA VIA LAM1X CLIMB TO 6000 SQUAWK 4721</div>
+      <div class="row"><span class="b pri">WILCO</span><span class="b pri">UNABLE</span><span class="b">STANDBY</span></div></div>
+    <div class="entry"><div class="meta">14:10:02Z &nbsp; TO <span class="k">EGKK</span> &middot; <span class="k">CLEARANCE</span></div>
+      <div class="txt">REQUEST PREDEP CLEARANCE IBE3456 A320 TO LEPA AT EGKK STAND 49 ATIS Y</div></div>
+    <div class="entry"><div class="meta">14:08:15Z &nbsp; FROM <span class="k">SERVER</span> &middot; <span class="k">INFO</span></div>
+      <div class="txt">METAR EGKK 031350Z 24012KT 9999 FEW030 11/06 Q1015</div></div>
+  </div>
+</div>
+<div class="mock-caption">The Messages tab: a clearance uplink still unread (amber), the request, and a METAR.</div>
+
+<p>Each entry shows the UTC time, <strong>FROM</strong> (received) or <strong>TO</strong> (sent) with the callsign or
+station, and the kind of message:</p>
+<table>
+<thead><tr><th class="w20">Kind</th><th>Entries</th></tr></thead>
+<tbody>
+<tr><td>TELEX</td><td>Free-text messages, sent or received.</td></tr>
+<tr><td>CLEARANCE</td><td>Your departure clearance request, and what the station sends you in the next 30 minutes.</td></tr>
+<tr><td>INFO</td><td>METAR, TAF and ATIS requests and their answers.</td></tr>
+<tr><td>CPDLC</td><td>Any other CPDLC message a controller sends you, with its answer buttons.</td></tr>
+<tr><td>SYSTEM</td><td>Other network messages that Readback shows as they come.</td></tr>
+</tbody>
+</table>
+<p>The messages are kept for the flight only (the last 200). They are not saved when the simulator closes.</p>
+
+<h2 id="unread">New messages and notifications</h2>
+<p>When a message arrives:</p>
+<ul>
+  <li>the <strong>Messages</strong> tab shows the number of unread messages in an amber circle;</li>
+  <li>unread entries are shown in <strong>amber</strong> until you leave the Messages tab;</li>
+  <li>for a telex, a clearance or a CPDLC message, the EFB shows a <strong>notification</strong> for a few seconds, also
+  when another EFB app is open.</li>
+</ul>
+<p>The EFB has no sound, so there is no chime: keep an eye on the notifications and the badge.</p>
+
+<h2 id="telex">Sending a telex</h2>
+<p>Press <span class="btn sec">New telex</span>, enter the addressee in <strong>To</strong> (a callsign such as
+<span class="mono">VLG12AB</span>, or a station such as <span class="mono">EDDF</span>) and the text in
+<strong>Message</strong>, and press <span class="btn">Send</span>. A telex can be up to 220 characters; the counter under
+the text tells how many are left. Text is sent in capital letters, as usual in ACARS.</p>
+<div class="tip">
+<p>To check that everything works, send a telex to <strong>your own callsign</strong>: it comes back to you within a
+minute or two.</p>
+</div>
+
+<h2 id="clearance">Requesting the departure clearance</h2>
+<p>Where the controller offers departure clearances by datalink (PDC or DCL), press <span class="btn sec">Departure
+clearance</span> and fill in the form:</p>
+<table>
+<thead><tr><th class="w25">Field</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td>Departure</td><td><span class="mono">EGKK</span> (ICAO code of your departure airport)</td></tr>
+<tr><td>Destination</td><td><span class="mono">LEPA</span></td></tr>
+<tr><td>Aircraft type</td><td><span class="mono">A320</span> (ICAO type designator)</td></tr>
+<tr><td>Stand</td><td><span class="mono">49</span></td></tr>
+<tr><td>ATIS letter</td><td><span class="mono">Y</span> (the information you have received)</td></tr>
+<tr><td>ATC station</td><td>The station that gives the clearance, usually the departure ICAO (<span class="mono">EGKK</span>).
+Some controllers use another station name: check the ATIS or the controller information.</td></tr>
+</tbody>
+</table>
+<p>Press <span class="btn">Request</span>. Readback sends the standard request</p>
+<pre>REQUEST PREDEP CLEARANCE IBE3456 A320 TO LEPA AT EGKK STAND 49 ATIS Y</pre>
+<p>The clearance comes back, depending on the controller, as a <strong>telex</strong> or as a <strong>CPDLC
+message</strong>. Both are shown as CLEARANCE. A CPDLC clearance has answer buttons: read it, then press
+<span class="btn">WILCO</span> to accept it (see <a href="#cpdlc">CPDLC messages</a>).</p>
+
+<h2 id="weather">Weather and ATIS</h2>
+<p>Press <span class="btn sec">Weather / ATIS</span>, choose the <strong>Report</strong>
+(<span class="btn sec">METAR</span>, <span class="btn sec">TAF</span> or <span class="btn sec">ATIS</span>), enter the
+<strong>Airport</strong> ICAO code and press <span class="btn">Request</span>. The answer usually arrives within a few
+seconds and is shown as INFO.</p>
+<ul>
+  <li><strong>METAR and TAF</strong> come from the real weather, and work on every network at any time.</li>
+  <li><strong>ATIS</strong> is the one of the online controllers, so it needs the ATC network <strong>VATSIM</strong> or
+  <strong>IVAO</strong> in Settings, and a controller providing it at that airport.</li>
+  <li>When an airport has several ATIS online (for example <span class="mono">EDDN-TWR</span> and
+  <span class="mono">EDDN-GND</span>), Readback asks for the <strong>first one listed</strong> on its own. If that one
+  does not answer, the list of the available ATIS is shown.</li>
+</ul>
+
+<h2 id="cpdlc">CPDLC messages</h2>
+<p>When a controller sends you a CPDLC message (a clearance, an instruction&hellip;), it appears in Messages with the
+buttons of the answers it allows:</p>
+<table>
+<thead><tr><th class="w30">Buttons</th><th>When</th></tr></thead>
+<tbody>
+<tr><td><span class="btn">WILCO</span> <span class="btn">UNABLE</span> <span class="btn sec">STANDBY</span></td><td>An
+instruction or clearance: WILCO (&ldquo;will comply&rdquo;) accepts it, UNABLE rejects it.</td></tr>
+<tr><td><span class="btn">AFFIRM</span> <span class="btn">NEGATIVE</span> <span class="btn sec">STANDBY</span></td><td>A
+question that is answered yes or no.</td></tr>
+<tr><td><span class="btn">ROGER</span> <span class="btn">UNABLE</span> <span class="btn sec">STANDBY</span></td><td>A message that
+needs to be acknowledged with ROGER.</td></tr>
+</tbody>
+</table>
+<p>Press one: the answer is sent and the entry shows it (for example <em>WILCO SENT</em>). <span class="btn sec">STANDBY</span>
+tells the controller that you will answer later, and keeps the other buttons. Messages that need no answer have no
+buttons.</p>
+<div class="note">
+<p>The CPDLC <strong>logon</strong> to a controller, and the requests to a controller (climb, direct to&hellip;), come in
+a later version, in the <strong>CPDLC</strong> tab. Until then, Readback answers the CPDLC messages that controllers
+send to your callsign, such as datalink departure clearances.</p>
+</div>
+</section>
+
+<!-- ============================================================ 6 -->
+<section class="chapter" id="online">
+<h1>Flying online</h1>
+
+<h2 id="typical-flight">A typical flight</h2>
+<ol>
+  <li>Connect to VATSIM or IVAO with your pilot client as usual, with your callsign.</li>
+  <li>In Readback, check the settings (same callsign, same ATC network as your Hoppie account) and press
+  <span class="btn">Connect</span>.</li>
+  <li>Request the <strong>ATIS</strong> and the <strong>METAR</strong> of your departure airport.</li>
+  <li>If the controller offers datalink clearances, request the <strong>departure clearance</strong> with the ATIS letter
+  you received, and answer the clearance with <span class="btn">WILCO</span>.</li>
+  <li>During the flight, ask for the ATIS, METAR or TAF of your destination and alternates, and exchange telex with
+  other pilots or controllers.</li>
+  <li>After landing, press <span class="btn sec">Disconnect</span> (or simply end the flight).</li>
+</ol>
+
+<h2 id="good-practice">Good practice</h2>
+<ul>
+  <li>Use the <strong>same callsign</strong> in Readback as in your pilot client: controllers address you by it.</li>
+  <li>Use only <strong>one ACARS client</strong> at a time with the same callsign. Hoppie delivers each message once, to
+  whichever client asks first: if an aircraft&rsquo;s own ACARS, or another app, is also connected with your callsign, it
+  may take messages that Readback never sees.</li>
+  <li>Datalink is not instantaneous. A message to you is picked up at the next check, normally within a minute; after
+  you send something, Readback checks more often for a while to catch the answer sooner.</li>
+  <li>Follow the controller&rsquo;s instructions on frequency: datalink does not replace voice where the controller asks
+  for voice.</li>
+</ul>
+</section>
+
+<!-- ============================================================ 7 -->
+<section class="chapter" id="troubleshooting">
+<h1>Troubleshooting</h1>
+<table>
+<thead><tr><th class="w35">What you see</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>Readback is not in the EFB</td><td>Check that the folder <span class="mono">jacinsoft-readback</span> is in the
+Community folder the simulator really uses (see <a href="#manual-install">Manual installation</a>), and restart the
+simulator.</td></tr>
+<tr><td><em>Enter your Hoppie logon code.</em> / <em>Enter your SayIntentions API key.</em></td><td>The field of the
+chosen network is empty.</td></tr>
+<tr><td><em>Enter a callsign of 3 to 8 letters and digits.</em></td><td>Fix the callsign; it must also start with a
+letter.</td></tr>
+<tr><td><em>The network refused the request: &hellip;</em></td><td>Usually a wrong logon code or API key. Check it
+(it is case-sensitive) and connect again.</td></tr>
+<tr><td><em>The callsign is already in use on the network. Choose another one.</em></td><td>Another station is connected
+with that callsign, perhaps another ACARS client of yours. Disconnect it, or use another callsign.</td></tr>
+<tr><td>Badge <strong>NO LINK</strong>: <em>No connection to the network. Retrying.</em> or <em>The network did not answer
+in time. Retrying.</em></td><td>Check your Internet connection. Readback retries on its own and goes back to ONLINE when
+the network answers.</td></tr>
+<tr><td>A telex to your own callsign never comes back</td><td>Another client connected with the same callsign may be taking
+the messages (see <a href="#good-practice">Good practice</a>).</td></tr>
+<tr><td>Controllers&rsquo; messages do not arrive</td><td>Check that the network of your Hoppie account (VATSIM / IVAO) is
+the one you fly on, and that the callsign is exactly the one of your pilot client.</td></tr>
+<tr><td><em>ATIS needs the ATC network VATSIM or IVAO (see Settings).</em></td><td>Choose VATSIM or IVAO in Settings
+(disconnect first).</td></tr>
+<tr><td>The ATIS request answers with nothing or with a list</td><td>No controller provides an ATIS there right now, or the
+listed ones did not answer. METAR and TAF work anyway.</td></tr>
+<tr><td>No departure clearance arrives</td><td>Not every controller offers datalink clearances. Check the station name
+(ATC station field) and ask by voice.</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ============================================================ 8 -->
+<section class="chapter" id="license">
+<h1>License</h1>
+
+<h2>License</h2>
+<p>Copyright &copy; 2026 Jacinto Mba Cantero (Jacinsoft).</p>
+<p>Readback is free software: you can redistribute it and/or modify it under the terms of the <strong>GNU General Public
+License, version 3 or later</strong>, as published by the Free Software Foundation. It comes <strong>without any
+warranty</strong>. The texts are in <span class="mono">LICENSE.txt</span>, <span class="mono">NOTICE.txt</span> and
+<span class="mono">THIRD-PARTY-NOTICES.txt</span>, installed in the install folder next to this manual. The source code
+is available in the project repository.</p>
+<p>The <strong>Readback</strong> and <strong>Jacinsoft</strong> names and logos are not covered by the license.</p>
+
+<h2>Third-party components</h2>
+<table>
+<thead><tr><th class="w45">Component</th><th>License</th></tr></thead>
+<tbody>
+<tr><td>EFB API (<span class="mono">@efb/efb-api</span>), Asobo Studio</td><td>MIT.</td></tr>
+<tr><td>MSFS SDK (<span class="mono">@microsoft/msfs-sdk</span>), Microsoft Corporation / Working Title</td><td>MIT.</td></tr>
+</tbody>
+</table>
+
+<h2>Trademarks</h2>
+<p>Microsoft Flight Simulator is a trademark of Microsoft Corporation. Hoppie ACARS, SayIntentions.AI, VATSIM and IVAO are
+names of their respective owners. Readback is an independent project and is not affiliated with or endorsed by any of
+them.</p>
+</section>
+
+<!-- ============================================================ 9 -->
+<section class="chapter" id="credits">
+<h1>Credits</h1>
+<div class="credits">
+  <img class="logo" src="images/readback-256.png" alt="Readback">
+  <div class="product">Readback</div>
+  <div class="tag">ACARS &amp; CPDLC for Microsoft Flight Simulator 2024 &middot; version {{VERSION}}</div>
+
+  <div class="role">Design, development and documentation</div>
+  <div class="name">Jacinto Mba Cantero</div>
+
+  <div class="role">Thanks to</div>
+  <div class="thanks">Jeroen Hoppenbrouwers, for the Hoppie ACARS network that has carried the datalink of online flying
+  for so many years; SayIntentions.AI; the controllers of VATSIM and IVAO who offer datalink services; and Asobo Studio and
+  Microsoft for the EFB of MSFS 2024.</div>
+
+  <div class="studio">
+    <img src="images/jacinsoft-256.png" alt="Jacinsoft">
+    <div class="small">A Jacinsoft production &middot; &copy; 2026 Jacinto Mba Cantero</div>
+  </div>
+</div>
+</section>
+
+</body>
+</html>

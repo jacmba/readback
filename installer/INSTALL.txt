@@ -17,7 +17,8 @@ Installer (recommended)
 Contents of the zip
 -------------------
   Community\jacinsoft-readback\   the EFB package
-  Readback\                       license (GPL-3.0-or-later, LICENSE.txt), NOTICE.txt, THIRD-PARTY-NOTICES.txt
+  Readback\                       license (GPL-3.0-or-later, LICENSE.txt), NOTICE.txt, THIRD-PARTY-NOTICES.txt,
+                                  user manual (Readback-Manual.pdf)
   INSTALL.txt                     this file
 
 Requirements

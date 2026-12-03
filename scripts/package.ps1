@@ -1,5 +1,6 @@
 # Builds the Readback EFB package and writes a single installer: efb\build.ps1 makes the Community package, then
-# installer\ embeds it (with the license documents) as dist\ReadbackSetup-<version>-<commit>.exe.
+# docs\manual\build_manual.py prints the user manual (Python 3 and Edge or Chrome), then installer\ embeds it all
+# (with the license documents and the manual) as dist\ReadbackSetup-<version>-<commit>.exe.
 # Usage: powershell -ExecutionPolicy Bypass -File scripts\package.ps1 [-SkipEfb] [-Sign]
 #   -SkipEfb  do not run efb\build.ps1: use the efb\Packages\jacinsoft-readback that is already built
 #   -Sign     sign the setup exe with signtool (SHA-256, DigiCert timestamp, certificate from the store)
@@ -52,6 +53,10 @@ try {
     Copy-Item (Join-Path $root "LICENSE") (Join-Path $docs "LICENSE.txt")
     Copy-Item (Join-Path $root "NOTICE.txt"), (Join-Path $root "THIRD-PARTY-NOTICES.txt") $docs
     Copy-Item (Join-Path $root "installer\INSTALL.txt") $stage
+
+    # User manual: the installer offers a Start menu shortcut when Readback\Readback-Manual.pdf is in the payload
+    & python (Join-Path $root "docs\manual\build_manual.py") --version $version --output (Join-Path $docs "Readback-Manual.pdf")
+    if ($LASTEXITCODE -ne 0) { Write-Error "User manual build failed"; exit 1 }
 
     Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip
 
