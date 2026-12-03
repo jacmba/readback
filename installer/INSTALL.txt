@@ -1,0 +1,42 @@
+READBACK FOR MSFS 2024 - MANUAL INSTALLATION
+=============================================
+
+Readback: ACARS & CPDLC for every aircraft, an app of the native EFB of Microsoft Flight Simulator 2024.
+Free, GPL v3 or later, by Jacinsoft.
+
+Installer (recommended)
+-----------------------
+  Run ReadbackSetup-<version>.exe: it detects MSFS 2024 (Microsoft Store or Steam), copies the package to its
+  Community folder and installs an uninstaller for your user (no administrator rights). If Readback is already
+  installed, it updates it in place (you do not need to uninstall first). Close the simulator first.
+  Uninstall from Windows "Installed apps".
+  Silent mode: ReadbackSetup.exe /S (see installer\README.md in the source repository).
+
+  What follows is the manual installation, as an alternative.
+
+Contents of the zip
+-------------------
+  Community\jacinsoft-readback\   the EFB package
+  Readback\                       license (GPL-3.0-or-later, LICENSE.txt), NOTICE.txt, THIRD-PARTY-NOTICES.txt
+  INSTALL.txt                     this file
+
+Requirements
+------------
+  - 64-bit Windows 10/11 and MSFS 2024.
+
+Manual installation
+-------------------
+  1. Close the simulator.
+  2. Copy the folder Community\jacinsoft-readback to your MSFS 2024 Community folder. If an older
+     jacinsoft-readback folder is there, delete it first.
+  3. Start the simulator and open Readback from the EFB, in any aircraft.
+
+  Where the Community folder is:
+    - Microsoft Store: %LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\Packages\Community
+    - Steam:           %APPDATA%\Microsoft Flight Simulator 2024\Packages\Community
+    (If you changed it at install time, look at the InstalledPackagesPath line of UserCfg.opt, in the same
+     LocalCache or "Microsoft Flight Simulator 2024" folder.)
+
+Uninstall (manual)
+------------------
+  Close the simulator and delete the jacinsoft-readback folder from Community.

@@ -5,6 +5,7 @@ Hoppie and SayIntentions networks. Free, PC only, by Jacinsoft.
 
 - Scope, decisions and milestones: [docs/SCOPE.md](docs/SCOPE.md)
 - EFB app and its build: [efb/README.md](efb/README.md)
+- Windows installer and packaging (`scripts\package.ps1`): [installer/README.md](installer/README.md)
 
 ## License
 

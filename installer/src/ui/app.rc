@@ -1,0 +1,72 @@
+#pragma code_page(1252)
+#include <windows.h>
+#include "resource.h"
+#include "rb_version.h"
+#include "payload.inc"
+#include "branding.inc"
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+// icon (IDI_APP = 1, the lowest id so Explorer picks it; uninstall.exe is a copy of this binary): see branding.inc
+
+// application manifest: common controls v6, Per-Monitor V2 DPI, asInvoker
+1 RT_MANIFEST "app.manifest"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION RB_VERSION_NUM
+ PRODUCTVERSION RB_VERSION_NUM
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "Jacinsoft"
+            VALUE "FileDescription", "Readback Setup"
+            VALUE "FileVersion", RB_VERSION_STR
+            VALUE "LegalCopyright", "(c) Jacinsoft"
+            VALUE "InternalName", "ReadbackSetup"
+            VALUE "OriginalFilename", "ReadbackSetup.exe"
+            VALUE "ProductName", "Readback"
+            VALUE "ProductVersion", RB_VERSION_STR
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+
+// The controls are positioned by the code (pixels scaled to the DPI); the sizes here are placeholders.
+IDD_WIZARD DIALOGEX 0, 0, 320, 210
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN
+CAPTION "Readback Setup"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    // options
+    LTEXT           "Flight simulator",IDC_SIM_LABEL,0,0,10,10
+    COMBOBOX        IDC_SIM_COMBO,0,0,10,10,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Install folder (uninstaller and documents)",IDC_DIR_LABEL,0,0,10,10
+    EDITTEXT        IDC_DIR_EDIT,0,0,10,10,ES_AUTOHSCROLL | NOT WS_BORDER
+    CONTROL         "Browse...",IDC_DIR_BROWSE,"Button",BS_OWNERDRAW | WS_TABSTOP,0,0,10,10
+    LTEXT           "MSFS Community folder (the Readback package goes here)",IDC_COMM_LABEL,0,0,10,10
+    EDITTEXT        IDC_COMM_EDIT,0,0,10,10,ES_AUTOHSCROLL | NOT WS_BORDER
+    CONTROL         "Browse...",IDC_COMM_BROWSE,"Button",BS_OWNERDRAW | WS_TABSTOP,0,0,10,10
+    LTEXT           "",IDC_DETECT_NOTE,0,0,10,10
+
+    // progress
+    LTEXT           "",IDC_STEP_TEXT,0,0,10,10
+    CONTROL         "",IDC_PROGRESS,"Static",SS_OWNERDRAW,0,0,10,10
+
+    // finish (the shortcut to the user manual is offered only when the package ships one)
+    CONTROL         "Add the user manual to the Start menu",IDC_CHK_MANUAL,"Button",BS_OWNERDRAW | WS_TABSTOP,0,0,10,10
+
+    // IDC_NEXT is IDOK: Enter activates it (no DEFPUSHBUTTON, which DM_SETDEFID would turn into a native button)
+    CONTROL         "< Back",IDC_BACK,"Button",BS_OWNERDRAW | WS_TABSTOP,0,0,10,10
+    CONTROL         "Next >",IDC_NEXT,"Button",BS_OWNERDRAW | WS_TABSTOP,0,0,10,10
+    CONTROL         "Cancel",IDCANCEL,"Button",BS_OWNERDRAW | WS_TABSTOP,0,0,10,10
+END
