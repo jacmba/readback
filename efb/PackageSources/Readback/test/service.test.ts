@@ -198,6 +198,33 @@ describe("DatalinkService ACARS", () => {
       expect(transport.requests[1].fields.packet).toBe("ivaoatis LEMD");
     });
 
+    it("takes the first ATIS when the airport has several (TWR, GND)", async () => {
+      const { service, transport, timer } = setup();
+      await service.connect({ ...SETTINGS, atcNetwork: "ivao" });
+      // live answer, 2026-12-03
+      transport.queue.push("ok {acars info {IVAOATIS EDDN\nAVAILABLE ATIS FOR EDDN\nEDDN-TWR\nEDDN-GND}}");
+      transport.queue.push("ok {acars info {EDDN ATIS INFO B 1350Z RWY 28 IN USE}}");
+      const pending = service.requestInfo("atis", "EDDN");
+      await timer.advance(MIN_SEND_GAP_MS * 2);
+      expect(await pending).toEqual({ ok: true });
+      expect(transport.requests.slice(1).map((r) => r.fields.packet)).toEqual(["ivaoatis EDDN", "ivaoatis EDDN-TWR"]);
+      expect(service.log.entries.map((e) => [e.direction, e.text])).toEqual([
+        ["in", "EDDN ATIS INFO B 1350Z RWY 28 IN USE"],
+        ["out", "ATIS EDDN"],
+      ]);
+    });
+
+    it("shows the list when the chosen ATIS gives nothing", async () => {
+      const { service, transport, timer } = setup();
+      await service.connect({ ...SETTINGS, atcNetwork: "ivao" });
+      transport.queue.push("ok {acars info {IVAOATIS EDDN\nAVAILABLE ATIS FOR EDDN\nEDDN-TWR\nEDDN-GND}}");
+      transport.queue.push("ok");
+      const pending = service.requestInfo("atis", "EDDN");
+      await timer.advance(MIN_SEND_GAP_MS * 2);
+      await pending;
+      expect(service.log.entries[0].text).toContain("AVAILABLE ATIS FOR EDDN");
+    });
+
     it("refuses the ATIS without an ATC network", async () => {
       const { service, transport } = setup();
       await service.connect({ ...SETTINGS, atcNetwork: "none" });
@@ -279,6 +306,19 @@ describe("DatalinkService ACARS", () => {
       transport.queue.push("ok {EGKK telex {LATE}}");
       await timer.advance(75000);
       expect(service.log.entries[0]).toMatchObject({ kind: "telex", text: "LATE" });
+    });
+
+    it("logs a CPDLC uplink that answers no request, with its response buttons", async () => {
+      const { service, transport, timer } = setup();
+      await service.connect(SETTINGS);
+      await service.requestDepartureClearance(PDC);
+      await timer.advance(PDC_REPLY_WINDOW_MS);
+      // re-sent clearance after the reply window (seen live 2026-12-03)
+      transport.queue.push("ok {EGKK cpdlc {/data2/2//WU/CLEARED TO ZZZZ VIA SID1A CLIMB TO 5000 SQUAWK 1234}}");
+      await timer.advance(75000);
+      const entry = service.log.entries[0];
+      expect(entry).toMatchObject({ kind: "cpdlc", direction: "in", peer: "EGKK", text: "CLEARED TO ZZZZ VIA SID1A CLIMB TO 5000 SQUAWK 1234" });
+      expect(service.session.availableResponses(entry.cpdlcId!)).toEqual(["WILCO", "UNABLE", "STANDBY"]);
     });
   });
 });

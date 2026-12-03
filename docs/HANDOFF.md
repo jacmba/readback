@@ -68,6 +68,12 @@ magknight docs). Confirm with a real controller (VATSIM/IVAO) before closing mil
 - **`inforeq` answer confirmed** (IVAO, 2026-12-03, METAR GCLP and ATIS EDDN): `ok {acars info {<text>}}`. METAR, TAF and
   ATIS share `client.requestInfo`, which takes the packet of the first message whatever its type (`acars info`,
   `server info`, …) or the bare group (`ok {text}`).
+- **Several ATIS for one airport** (IVAO, EDDN with TWR and GND, 2026-12-03): Hoppie answers with a list
+  (`AVAILABLE ATIS FOR EDDN` / `EDDN-TWR` / `EDDN-GND`). `requestInfo` takes the first station listed and asks again
+  (`ivaoatis EDDN-TWR`); if that gives nothing, the list is shown (`atisStations` in `acars.ts`).
+- **Every CPDLC uplink is logged in Messages** (kind `cpdlc`, label CPDLC, amber, with its response buttons and an EFB
+  notification), not only those within 30 min of a clearance request (those stay CLEARANCE). A DCL re-sent by the
+  controller after the window was lost before (seen live 2026-12-03). Revisit when the CPDLC page exists (milestone 5).
 - Text inputs are forced to upper case (`components/upperCase.ts`), except the Hoppie logon code and the
   SayIntentions key, which are case-sensitive.
 - Not done (v1.x): prefill of departure / destination / type from SimVars or SimBrief.

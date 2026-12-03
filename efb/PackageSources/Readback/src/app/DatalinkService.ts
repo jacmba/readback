@@ -12,6 +12,7 @@ import {
   Timer,
 } from "../datalink";
 import {
+  atisStations,
   buildPdcRequest,
   DepartureClearanceRequest,
   infoKindFor,
@@ -203,8 +204,15 @@ export class DatalinkService {
     return this.formSend(async () => {
       const name = request.toUpperCase();
       const sent = this.now();
-      const result = await this.spaced(() => this.client.requestInfo(mapped.kind, code));
+      let result = await this.spaced(() => this.client.requestInfo(mapped.kind, code));
       this.log.add({ kind: "info", direction: "out", peer: code, text: `${name} ${code}`, time: sent });
+      // several ATIS for the airport (e.g. TWR and GND): take the first one listed instead of showing the list
+      const stations = request === "atis" ? atisStations(result.text, code) : null;
+      if (stations !== null) {
+        const list = result.text;
+        result = await this.spaced(() => this.client.requestInfo(mapped.kind, stations[0]));
+        if (result.text === "" || atisStations(result.text, code) !== null) result = { ...result, text: list };
+      }
       const text = result.text !== "" ? result.text : `NO ${name} AVAILABLE FOR ${code}`;
       this.log.add({ kind: "info", direction: "in", peer: code, text, time: result.time });
     });
@@ -303,12 +311,12 @@ export class DatalinkService {
     for (const message of messages) {
       switch (message.kind) {
         case "cpdlc": {
+          // every uplink is logged: a clearance (DCL) may come long after the request, from another station
+          // name, or be re-sent by the controller; until the CPDLC page exists, Messages is the only place to see it
           const uplink = this.session.handleUplink(message.from, message.packet);
-          if (this.isPdcReply(message.from)) {
-            const text = cpdlcDisplayText(message.packet.text);
-            const time = message.time;
-            this.log.add({ kind: "pdc", direction: "in", peer: message.from, text, time, cpdlcId: uplink.id });
-          }
+          const kind = this.isPdcReply(message.from) ? "pdc" : "cpdlc";
+          const text = cpdlcDisplayText(message.packet.text);
+          this.log.add({ kind, direction: "in", peer: message.from, text, time: message.time, cpdlcId: uplink.id });
           break;
         }
         case "telex": {

@@ -100,3 +100,20 @@ export function buildPdcRequest(callsign: string, request: DepartureClearanceReq
     .replace("{stand}", request.stand.trim().toUpperCase())
     .replace("{atis}", request.atis.trim().toUpperCase());
 }
+
+/**
+ * ATIS stations listed by an ATIS answer when several match the airport, or null when the answer is an ATIS itself.
+ * Hoppie (IVAO) answers "IVAOATIS EDDN / AVAILABLE ATIS FOR EDDN / EDDN-TWR / EDDN-GND" (seen live 2026-12-03) when
+ * only the airport was given; asking again with one of the names returns that ATIS.
+ */
+export function atisStations(text: string, icao: string): string[] | null {
+  const upper = text.toUpperCase();
+  const header = /AVAILABLE ATIS FOR\s+([A-Z]{4})/.exec(upper);
+  if (header === null) return null;
+  const airport = normalizeIcao(icao);
+  const stations = upper
+    .substring(header.index + header[0].length)
+    .split(/[\s@]+/)
+    .filter((token) => /^[A-Z]{4}[-_][A-Z0-9_-]+$/.test(token) && token.substring(0, 4) === airport);
+  return stations.length > 0 ? stations : null;
+}

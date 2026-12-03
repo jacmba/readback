@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  atisStations,
   buildPdcRequest,
   DepartureClearanceRequest,
   infoKindFor,
@@ -77,5 +78,18 @@ describe("departure clearance", () => {
     expect(validateDepartureClearance(PDC)).toEqual([]);
     const problems = validateDepartureClearance({ ...PDC, departure: "EG", stand: "", atis: "YY" });
     expect(problems).toHaveLength(3);
+  });
+});
+
+describe("atisStations", () => {
+  it("reads the list of ATIS of an airport (IVAO via Hoppie)", () => {
+    const text = "IVAOATIS EDDN\nAVAILABLE ATIS FOR EDDN\nEDDN-TWR\nEDDN-GND";
+    expect(atisStations(text, "EDDN")).toEqual(["EDDN-TWR", "EDDN-GND"]);
+    expect(atisStations(text.replace(/\n/g, " "), "eddn")).toEqual(["EDDN-TWR", "EDDN-GND"]);
+  });
+
+  it("is null for an ATIS itself or an empty list", () => {
+    expect(atisStations("EDDN ATIS INFO B RWY 28", "EDDN")).toBeNull();
+    expect(atisStations("AVAILABLE ATIS FOR EDDN", "EDDN")).toBeNull();
   });
 });

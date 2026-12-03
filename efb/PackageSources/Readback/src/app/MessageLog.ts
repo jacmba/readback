@@ -4,9 +4,10 @@ import { Emitter } from "../datalink";
  * - telex: free text between stations
  * - info: METAR / TAF / ATIS request and answer
  * - pdc: departure clearance request and the station's answer (telex or CPDLC uplink)
+ * - cpdlc: any other CPDLC uplink (shown here, with its response buttons, so that none is lost)
  * - system: other network messages (progress, position, unknown types)
  */
-export type LogKind = "telex" | "info" | "pdc" | "system";
+export type LogKind = "telex" | "info" | "pdc" | "cpdlc" | "system";
 
 export interface LogEntry {
   id: string;
@@ -24,7 +25,7 @@ export interface LogEntry {
 
 export const MAX_LOG_ENTRIES = 200;
 
-const KIND_LABEL: { [K in LogKind]: string } = { telex: "TELEX", info: "INFO", pdc: "CLEARANCE", system: "SYSTEM" };
+const KIND_LABEL: { [K in LogKind]: string } = { telex: "TELEX", info: "INFO", pdc: "CLEARANCE", cpdlc: "CPDLC", system: "SYSTEM" };
 
 /** Heading of an entry: "FROM TST456 · TELEX", "TO EGKK · CLEARANCE" */
 export function entryHeading(entry: LogEntry): string {

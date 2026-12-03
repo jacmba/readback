@@ -68,6 +68,8 @@ function notificationText(entry: LogEntry): string | null {
       return `Readback: telex from ${entry.peer}`;
     case "pdc":
       return `Readback: clearance message from ${entry.peer}`;
+    case "cpdlc":
+      return `Readback: CPDLC message from ${entry.peer}`;
     default:
       return null;
   }
