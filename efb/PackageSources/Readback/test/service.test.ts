@@ -4,7 +4,7 @@ import { ReadbackSettings } from "../src/app/settings";
 import { TransportError } from "../src/datalink";
 import { FakeTimer, FakeTransport } from "./helpers";
 
-const SETTINGS: ReadbackSettings = { network: "hoppie", hoppieLogon: "TESTCODE", sayIntentionsKey: "", callsign: "tst123" };
+const SETTINGS: ReadbackSettings = { network: "hoppie", atcNetwork: "vatsim", hoppieLogon: "TESTCODE", sayIntentionsKey: "", callsign: "tst123" };
 
 function setup(): { service: DatalinkService; transport: FakeTransport; timer: FakeTimer; states: LinkStatus[] } {
   const transport = new FakeTransport();

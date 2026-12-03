@@ -3,8 +3,24 @@ import { hoppieNetwork, NetworkConfig, sayIntentionsNetwork } from "../datalink"
 /** Networks the user can choose */
 export type NetworkId = "hoppie" | "sayintentions";
 
+/**
+ * Virtual ATC network the user flies on (Hoppie only). Hoppie keeps one callsign name space per network and only
+ * delivers messages between stations of the same network, but the network is a property of the Hoppie account (set on
+ * hoppie.nl, "My ACARS Account"): the client cannot choose it. Readback uses this setting for the ATIS request of
+ * that network and to remind the user that it must match the account.
+ */
+export type AtcNetwork = "vatsim" | "ivao" | "none";
+
+export const ATC_NETWORKS: ReadonlyArray<{ id: AtcNetwork; label: string }> = [
+  { id: "vatsim", label: "VATSIM" },
+  { id: "ivao", label: "IVAO" },
+  { id: "none", label: "None (offline)" },
+];
+
 export interface ReadbackSettings {
   network: NetworkId;
+  /** Virtual ATC network of the Hoppie account */
+  atcNetwork: AtcNetwork;
   /** Hoppie personal logon code */
   hoppieLogon: string;
   /** SayIntentions API key (goes in the same "logon" field of the protocol) */
@@ -22,6 +38,7 @@ export interface KeyValueStore {
 const PREFIX = "jacinsoft.readback.";
 const KEYS: { [K in keyof ReadbackSettings]: string } = {
   network: `${PREFIX}network`,
+  atcNetwork: `${PREFIX}atcNetwork`,
   hoppieLogon: `${PREFIX}hoppieLogon`,
   sayIntentionsKey: `${PREFIX}sayIntentionsKey`,
   callsign: `${PREFIX}callsign`,
@@ -31,13 +48,15 @@ const KEYS: { [K in keyof ReadbackSettings]: string } = {
 export const MAX_CALLSIGN = 8;
 
 export function defaultSettings(): ReadbackSettings {
-  return { network: "hoppie", hoppieLogon: "", sayIntentionsKey: "", callsign: "" };
+  return { network: "hoppie", atcNetwork: "vatsim", hoppieLogon: "", sayIntentionsKey: "", callsign: "" };
 }
 
 export function loadSettings(store: KeyValueStore): ReadbackSettings {
   const s = defaultSettings();
   const network = store.get(KEYS.network);
   if (network === "hoppie" || network === "sayintentions") s.network = network;
+  const atc = store.get(KEYS.atcNetwork);
+  if (atc === "vatsim" || atc === "ivao" || atc === "none") s.atcNetwork = atc;
   s.hoppieLogon = (store.get(KEYS.hoppieLogon) ?? "").trim();
   s.sayIntentionsKey = (store.get(KEYS.sayIntentionsKey) ?? "").trim();
   s.callsign = normalizeCallsign(store.get(KEYS.callsign) ?? "");
@@ -46,6 +65,7 @@ export function loadSettings(store: KeyValueStore): ReadbackSettings {
 
 export function saveSettings(store: KeyValueStore, settings: ReadbackSettings): void {
   store.set(KEYS.network, settings.network);
+  store.set(KEYS.atcNetwork, settings.atcNetwork);
   store.set(KEYS.hoppieLogon, settings.hoppieLogon.trim());
   store.set(KEYS.sayIntentionsKey, settings.sayIntentionsKey.trim());
   store.set(KEYS.callsign, normalizeCallsign(settings.callsign));
@@ -83,4 +103,23 @@ export function networkConfig(settings: ReadbackSettings): NetworkConfig {
   return settings.network === "hoppie"
     ? hoppieNetwork(activeSecret(settings))
     : sayIntentionsNetwork(activeSecret(settings));
+}
+
+/** Inforeq type of the ATIS of the ATC network (METAR and TAF are the same for every network) */
+export function atisRequest(settings: ReadbackSettings): "vatatis" | "ivaoatis" | null {
+  switch (settings.atcNetwork) {
+    case "vatsim":
+      return "vatatis";
+    case "ivao":
+      return "ivaoatis";
+    default:
+      return null;
+  }
+}
+
+/** "ABCD************": enough to recognise the secret without showing it */
+export function maskSecret(secret: string): string {
+  const s = secret.trim();
+  if (s.length <= 4) return "*".repeat(s.length);
+  return s.substring(0, 4) + "*".repeat(Math.min(s.length - 4, 12));
 }

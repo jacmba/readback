@@ -1,8 +1,17 @@
-import { TextBox, TTButton } from "@efb/efb-api";
-import { ComponentProps, DisplayComponent, FSComponent, MappedSubject, Subject, VNode } from "@microsoft/msfs-sdk";
+import { TextBox } from "@efb/efb-api";
+import { ComponentProps, DisplayComponent, FSComponent, MappedSubject, Subject, Subscribable, VNode } from "@microsoft/msfs-sdk";
 
 import { DatalinkService, LinkStatus } from "../app/DatalinkService";
-import { KeyValueStore, loadSettings, NetworkId, ReadbackSettings, saveSettings } from "../app/settings";
+import {
+  ATC_NETWORKS,
+  AtcNetwork,
+  KeyValueStore,
+  loadSettings,
+  maskSecret,
+  NetworkId,
+  ReadbackSettings,
+  saveSettings,
+} from "../app/settings";
 
 interface SettingsPageProps extends ComponentProps {
   service: DatalinkService;
@@ -16,7 +25,7 @@ export function formatUtc(epochMs: number): string {
   return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}Z`;
 }
 
-/** Text of the connection line under the buttons */
+/** Text of the connection line */
 export function describeStatus(status: LinkStatus): string {
   switch (status.state) {
     case "offline":
@@ -33,31 +42,37 @@ export function describeStatus(status: LinkStatus): string {
 }
 
 /**
- * Network, logon code / API key and callsign; Connect / Disconnect and the connection status. The settings are saved
- * in the sim's data store when the user connects.
+ * Connection card first (status, Connect / Disconnect), then the settings: network, ATC network (Hoppie), logon code
+ * / API key and callsign. The settings are saved in the sim's data store when the user connects; while connected they
+ * are read-only and the secret is masked.
  */
 export class SettingsPage extends DisplayComponent<SettingsPageProps> {
   private readonly network: Subject<NetworkId>;
+  private readonly atcNetwork: Subject<AtcNetwork>;
   private readonly hoppieLogon: Subject<string>;
   private readonly sayIntentionsKey: Subject<string>;
   private readonly callsign: Subject<string>;
   private readonly status: Subject<LinkStatus>;
   private readonly busy = Subject.create(false);
+  private readonly connected: Subscribable<boolean>;
 
   constructor(props: SettingsPageProps) {
     super(props);
     const s = loadSettings(props.store);
     this.network = Subject.create<NetworkId>(s.network);
+    this.atcNetwork = Subject.create<AtcNetwork>(s.atcNetwork);
     this.hoppieLogon = Subject.create(s.hoppieLogon);
     this.sayIntentionsKey = Subject.create(s.sayIntentionsKey);
     this.callsign = Subject.create(s.callsign);
     this.status = Subject.create(props.service.snapshot);
+    this.connected = this.status.map((st) => st.state !== "offline");
     props.service.status.subscribe((status) => this.status.set(status));
   }
 
   private current(): ReadbackSettings {
     return {
       network: this.network.get(),
+      atcNetwork: this.atcNetwork.get(),
       hoppieLogon: this.hoppieLogon.get(),
       sayIntentionsKey: this.sayIntentionsKey.get(),
       callsign: this.callsign.get(),
@@ -65,7 +80,7 @@ export class SettingsPage extends DisplayComponent<SettingsPageProps> {
   }
 
   private async connect(): Promise<void> {
-    if (this.busy.get()) return;
+    if (this.busy.get() || this.connected.get()) return;
     this.busy.set(true);
     try {
       const settings = this.current();
@@ -78,7 +93,7 @@ export class SettingsPage extends DisplayComponent<SettingsPageProps> {
   }
 
   private async disconnect(): Promise<void> {
-    if (this.busy.get()) return;
+    if (this.busy.get() || !this.connected.get()) return;
     this.busy.set(true);
     try {
       await this.props.service.disconnect();
@@ -87,12 +102,44 @@ export class SettingsPage extends DisplayComponent<SettingsPageProps> {
     }
   }
 
-  private networkButton(id: NetworkId, label: string): VNode {
+  /** A choice of a segmented selector; it cannot change while connected */
+  private choice<T>(subject: Subject<T>, id: T, label: string): VNode {
+    const cls = MappedSubject.create(
+      ([value, connected]) => `rb-choice${value === id ? " rb-choice-active" : ""}${connected ? " rb-locked" : ""}`,
+      subject,
+      this.connected,
+    );
     return (
       <div
-        class={this.network.map((n) => (n === id ? "rb-choice rb-choice-active" : "rb-choice"))}
+        class={cls}
         onClick={(): void => {
-          if (!this.props.service.connected) this.network.set(id);
+          if (!this.connected.get()) subject.set(id);
+        }}
+      >
+        {label}
+      </div>
+    );
+  }
+
+  /** Text box while editable; the value (masked for secrets) while connected */
+  private field(model: Subject<string>, placeholder: string, secret: boolean): VNode {
+    const shown = model.map((v) => (secret ? maskSecret(v) : v));
+    return (
+      <div>
+        <div class={this.connected.map((c) => (c ? "rb-hidden" : ""))}>
+          <TextBox model={model} placeholder={placeholder} />
+        </div>
+        <div class={this.connected.map((c) => (c ? "rb-value" : "rb-value rb-hidden"))}>{shown}</div>
+      </div>
+    );
+  }
+
+  private button(label: string, primary: boolean, enabled: Subscribable<boolean>, action: () => void): VNode {
+    return (
+      <div
+        class={enabled.map((e) => `rb-button${primary ? " rb-button-primary" : ""}${e ? "" : " rb-button-disabled"}`)}
+        onClick={(): void => {
+          if (enabled.get()) action();
         }}
       >
         {label}
@@ -101,44 +148,55 @@ export class SettingsPage extends DisplayComponent<SettingsPageProps> {
   }
 
   public render(): VNode {
-    const connected = this.status.map((s) => s.state !== "offline");
-    const connectDisabled = MappedSubject.create(([c, b]) => c || b, connected, this.busy);
-    const disconnectDisabled = MappedSubject.create(([c, b]) => !c || b, connected, this.busy);
+    const canConnect = MappedSubject.create(([c, b]) => !c && !b, this.connected, this.busy);
+    const canDisconnect = MappedSubject.create(([c, b]) => c && !b, this.connected, this.busy);
+    const isHoppie = this.network.map((n) => n === "hoppie");
     return (
       <div class="rb-settings">
-        <div class="rb-field">
-          <div class="rb-label">Network</div>
-          <div class="rb-choices">
-            {this.networkButton("hoppie", "Hoppie")}
-            {this.networkButton("sayintentions", "SayIntentions")}
+        <div class="rb-card">
+          <div class={this.status.map((s) => `rb-status-line rb-status-${s.state}`)}>{this.status.map(describeStatus)}</div>
+          <div class={this.status.map((s) => (s.error ? "rb-error" : "rb-error rb-hidden"))}>
+            {this.status.map((s) => s.error ?? "")}
+          </div>
+          <div class="rb-actions">
+            {this.button("Connect", true, canConnect, () => void this.connect())}
+            {this.button("Disconnect", false, canDisconnect, () => void this.disconnect())}
           </div>
         </div>
 
-        <div class={this.network.map((n) => (n === "hoppie" ? "rb-field" : "rb-field rb-hidden"))}>
+        <div class="rb-field">
+          <div class="rb-label">Datalink network</div>
+          <div class="rb-choices">
+            {this.choice(this.network, "hoppie", "Hoppie")}
+            {this.choice(this.network, "sayintentions", "SayIntentions")}
+          </div>
+        </div>
+
+        <div class={isHoppie.map((h) => (h ? "rb-field" : "rb-field rb-hidden"))}>
+          <div class="rb-label">ATC network</div>
+          <div class="rb-choices">{ATC_NETWORKS.map((n) => this.choice(this.atcNetwork, n.id, n.label))}</div>
+          <div class="rb-hint">
+            Hoppie only delivers messages between stations of the same network, and the network belongs to your Hoppie
+            account: choose the same one in "My ACARS Account" at www.hoppie.nl/acars. Readback uses it for the ATIS
+            requests.
+          </div>
+        </div>
+
+        <div class={isHoppie.map((h) => (h ? "rb-field" : "rb-field rb-hidden"))}>
           <div class="rb-label">Hoppie logon code</div>
-          <TextBox model={this.hoppieLogon} placeholder="Your personal logon code" disabled={connected} />
+          {this.field(this.hoppieLogon, "Your personal logon code", true)}
           <div class="rb-hint">Free: register at www.hoppie.nl/acars</div>
         </div>
 
-        <div class={this.network.map((n) => (n === "sayintentions" ? "rb-field" : "rb-field rb-hidden"))}>
+        <div class={isHoppie.map((h) => (h ? "rb-field rb-hidden" : "rb-field"))}>
           <div class="rb-label">SayIntentions API key</div>
-          <TextBox model={this.sayIntentionsKey} placeholder="Your SayIntentions API key" disabled={connected} />
-          <div class="rb-hint">Shown in your SayIntentions.AI account.</div>
+          {this.field(this.sayIntentionsKey, "Your SayIntentions API key", true)}
+          <div class="rb-hint">Shown in your SayIntentions.AI account. SayIntentions provides its own AI controllers.</div>
         </div>
 
         <div class="rb-field">
           <div class="rb-label">Callsign</div>
-          <TextBox model={this.callsign} placeholder="e.g. IBE3456" disabled={connected} />
-        </div>
-
-        <div class="rb-actions">
-          <TTButton key="Connect" type="primary" callback={(): void => void this.connect()} disabled={connectDisabled} />
-          <TTButton key="Disconnect" type="secondary" callback={(): void => void this.disconnect()} disabled={disconnectDisabled} />
-        </div>
-
-        <div class={this.status.map((s) => `rb-status-line rb-status-${s.state}`)}>{this.status.map(describeStatus)}</div>
-        <div class={this.status.map((s) => (s.error ? "rb-error" : "rb-error rb-hidden"))}>
-          {this.status.map((s) => s.error ?? "")}
+          {this.field(this.callsign, "e.g. IBE3456", false)}
         </div>
       </div>
     );

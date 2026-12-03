@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  atisRequest,
   defaultSettings,
+  maskSecret,
   KeyValueStore,
   loadSettings,
   networkConfig,
@@ -27,9 +29,10 @@ describe("settings", () => {
 
   it("saves and loads back, trimmed and normalized", () => {
     const store = new MapStore();
-    saveSettings(store, { network: "sayintentions", hoppieLogon: " CODE ", sayIntentionsKey: " KEY ", callsign: "tst 123" });
+    saveSettings(store, { network: "sayintentions", atcNetwork: "ivao", hoppieLogon: " CODE ", sayIntentionsKey: " KEY ", callsign: "tst 123" });
     expect(loadSettings(store)).toEqual({
       network: "sayintentions",
+      atcNetwork: "ivao",
       hoppieLogon: "CODE",
       sayIntentionsKey: "KEY",
       callsign: "TST123",
@@ -62,8 +65,20 @@ describe("settings", () => {
   });
 
   it("builds the network config of the chosen network", () => {
-    const s = { network: "hoppie" as const, hoppieLogon: "CODE", sayIntentionsKey: "KEY", callsign: "TST123" };
+    const s = { network: "hoppie" as const, atcNetwork: "vatsim" as const, hoppieLogon: "CODE", sayIntentionsKey: "KEY", callsign: "TST123" };
     expect(networkConfig(s)).toMatchObject({ baseUrl: HOPPIE_BASE_URL, logon: "CODE" });
     expect(networkConfig({ ...s, network: "sayintentions" })).toMatchObject({ baseUrl: SAYINTENTIONS_BASE_URL, logon: "KEY" });
+  });
+
+  it("ATIS request of the ATC network", () => {
+    expect(atisRequest({ ...defaultSettings(), atcNetwork: "vatsim" })).toBe("vatatis");
+    expect(atisRequest({ ...defaultSettings(), atcNetwork: "ivao" })).toBe("ivaoatis");
+    expect(atisRequest({ ...defaultSettings(), atcNetwork: "none" })).toBeNull();
+  });
+
+  it("masks secrets", () => {
+    expect(maskSecret("ABCDE1234567890")).toBe("ABCD***********");
+    expect(maskSecret("abc")).toBe("***");
+    expect(maskSecret("")).toBe("");
   });
 });

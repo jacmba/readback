@@ -103,13 +103,53 @@ $bad: #f87171;
   color: $accent;
 }
 
+.rb-locked {
+  opacity: 0.6;
+}
+
+// value shown instead of the text box while connected
+.rb-value {
+  padding: 10px 14px;
+  border: 1px solid $line;
+  border-radius: 6px;
+  color: $text;
+  font-family: monospace;
+}
+
+// connection card at the top of the settings
+.rb-card {
+  padding: 18px 20px;
+  margin-bottom: 26px;
+  background-color: $panel;
+  border: 1px solid $line;
+  border-radius: 10px;
+}
+
 .rb-actions {
   display: flex;
-  margin: 8px 0 20px 0;
+  margin-top: 16px;
+}
 
-  > * {
-    margin-right: 16px;
-  }
+.rb-button {
+  padding: 12px 32px;
+  margin-right: 16px;
+  border: 1px solid $accent;
+  border-radius: 8px;
+  color: $accent;
+  font-size: 20px;
+  letter-spacing: 1px;
+}
+
+.rb-button-primary {
+  background-color: $accent;
+  color: $bg;
+}
+
+.rb-button-disabled {
+  border-color: $line;
+  background-color: transparent;
+  color: $muted;
+  opacity: 0.5;
 }
 
 .rb-status-line {
@@ -163,6 +203,8 @@ $bad: #f87171;
   right: 0;
   bottom: 0;
   padding: 24px;
+  // pages longer than the tablet scroll (mouse wheel / drag)
+  overflow-y: auto;
 }
 
 .rb-hidden {
