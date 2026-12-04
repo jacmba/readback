@@ -331,9 +331,10 @@ describe("DatalinkService CPDLC", () => {
     expect(await service.cpdlcLogon("eddf")).toEqual({ ok: true });
     const logon = transport.requests[transport.requests.length - 1].fields;
     expect(logon).toMatchObject({ type: "cpdlc", to: "EDDF", packet: "/data2/1//Y/REQUEST LOGON" });
-    transport.queue.push("ok {EDDF cpdlc {/data2/5/1/NE/LOGON ACCEPTED}}");
+    // as seen live on Hoppie: the answer to MIN 1, then the name of the unit
+    transport.queue.push("ok {EDDF cpdlc {/data2/3/1/NE/LOGON ACCEPTED}} {EDDF cpdlc {/data2/4//NE/CURRENT ATC UNIT@_@EDDF@_@LANGEN RADAR}}");
     await timer.advance(20000);
-    expect(service.session.snapshot).toMatchObject({ logon: "logged-on", currentAuthority: "EDDF" });
+    expect(service.session.snapshot).toMatchObject({ logon: "logged-on", currentAuthority: "EDDF", unitName: "LANGEN RADAR" });
     return context;
   }
 
@@ -348,17 +349,17 @@ describe("DatalinkService CPDLC", () => {
     const { service, transport, timer } = await loggedOn();
     const alerts: string[] = [];
     service.cpdlcUplink.subscribe((m) => alerts.push(m.text));
-    expect(service.cpdlcUnreadCount).toBe(1);
+    expect(service.cpdlcUnreadCount).toBe(2);
     transport.queue.push("ok {EDDF cpdlc {/data2/6//WU/CLIMB TO @FL350@}}");
     await timer.advance(75000);
     expect(alerts).toEqual(["CLIMB TO @FL350@"]);
-    expect(service.cpdlcUnreadCount).toBe(2);
+    expect(service.cpdlcUnreadCount).toBe(3);
     expect(service.log.entries.filter((e) => e.kind === "cpdlc")).toHaveLength(0);
     const uplink = service.session.messages[service.session.messages.length - 1];
     expect(service.isCpdlcUnread(uplink.id)).toBe(true);
     service.markCpdlcRead(uplink.id);
     expect(service.isCpdlcUnread(uplink.id)).toBe(false);
-    expect(service.cpdlcUnreadCount).toBe(1);
+    expect(service.cpdlcUnreadCount).toBe(2);
     service.markAllCpdlcRead();
     expect(service.cpdlcUnreadCount).toBe(0);
   });
@@ -368,7 +369,7 @@ describe("DatalinkService CPDLC", () => {
     transport.queue.push("ok {EGKK cpdlc {/data2/1//WU/CLEARED TO ZZZZ}}");
     await timer.advance(75000);
     expect(service.log.entries[0]).toMatchObject({ kind: "cpdlc", peer: "EGKK" });
-    expect(service.cpdlcUnreadCount).toBe(1);
+    expect(service.cpdlcUnreadCount).toBe(2);
   });
 
   it("sends requests to the current data authority, and the answer closes them", async () => {
@@ -377,10 +378,10 @@ describe("DatalinkService CPDLC", () => {
     await timer.advance(MIN_SEND_GAP_MS);
     expect(await sent).toEqual({ ok: true });
     const last = transport.requests[transport.requests.length - 1].fields;
-    expect(last).toMatchObject({ type: "cpdlc", to: "EDDF", packet: "/data2/2//Y/REQUEST CLIMB TO @FL350@" });
+    expect(last).toMatchObject({ type: "cpdlc", to: "EDDF", packet: "/data2/2//Y/REQUEST CLIMB TO FL350" });
     transport.queue.push("ok {EDDF cpdlc {/data2/7/2/WU/CLIMB TO @FL350@}}");
     await timer.advance(20000);
-    const request = service.session.messages.find((m) => m.text === "REQUEST CLIMB TO @FL350@")!;
+    const request = service.session.messages.find((m) => m.text === "REQUEST CLIMB TO FL350")!;
     expect(request).toMatchObject({ state: "answered", answer: "CLIMB TO FL350" });
     expect((await service.cpdlcRequest("climb", "x")).ok).toBe(false);
   });
@@ -407,7 +408,7 @@ describe("DatalinkService CPDLC", () => {
     await timer.advance(MIN_SEND_GAP_MS);
     await sent;
     await timer.advance(11 * 60 * 1000);
-    const request = service.session.messages.find((m) => m.text === "REQUEST DIRECT TO @LAM@")!;
+    const request = service.session.messages.find((m) => m.text === "REQUEST DIRECT TO LAM")!;
     expect(request.state).toBe("timed-out");
   });
 });

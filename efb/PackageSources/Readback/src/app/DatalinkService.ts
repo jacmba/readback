@@ -25,7 +25,7 @@ import {
   validateDepartureClearance,
   validateTelex,
 } from "./acars";
-import { buildCpdlcRequest, CpdlcRequestKind, normalizeStation } from "./cpdlcRequests";
+import { buildCpdlcRequest, CpdlcReason, CpdlcRequestKind, normalizeStation } from "./cpdlcRequests";
 import { MessageLog } from "./MessageLog";
 import { networkConfig, normalizeCallsign, ReadbackSettings, validateSettings } from "./settings";
 
@@ -271,9 +271,9 @@ export class DatalinkService {
   }
 
   /** Sends a request (climb, direct...) or free text to the current data authority */
-  public async cpdlcRequest(kind: CpdlcRequestKind, value: string): Promise<SendResult> {
+  public async cpdlcRequest(kind: CpdlcRequestKind, value: string, reason: CpdlcReason = "none"): Promise<SendResult> {
     if (this.session.snapshot.logon !== "logged-on") return { ok: false, error: "Log on to an ATC station first." };
-    const request = buildCpdlcRequest(kind, value);
+    const request = buildCpdlcRequest(kind, value, reason);
     if ("error" in request) return { ok: false, error: request.error };
     return this.formSend(async () => {
       await this.session.request(request.text, request.ra);

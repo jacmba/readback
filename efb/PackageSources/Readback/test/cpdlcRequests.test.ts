@@ -46,12 +46,19 @@ describe("CPDLC request values", () => {
 });
 
 describe("buildCpdlcRequest", () => {
-  it("builds the standard requests with their variable fields", () => {
-    expect(buildCpdlcRequest("climb", "350")).toEqual({ text: "REQUEST CLIMB TO @FL350@", ra: "Y" });
-    expect(buildCpdlcRequest("descent", "5000")).toEqual({ text: "REQUEST DESCENT TO @5000 FT@", ra: "Y" });
-    expect(buildCpdlcRequest("direct", "lam")).toEqual({ text: "REQUEST DIRECT TO @LAM@", ra: "Y" });
-    expect(buildCpdlcRequest("speed", "M78")).toEqual({ text: "REQUEST @M.78@", ra: "Y" });
-    expect(buildCpdlcRequest("heading", "90")).toEqual({ text: "REQUEST HEADING @090@", ra: "Y" });
+  it("builds plain requests, as other clients send them on Hoppie", () => {
+    expect(buildCpdlcRequest("level", "330")).toEqual({ text: "REQUEST FL330", ra: "Y" });
+    expect(buildCpdlcRequest("climb", "350")).toEqual({ text: "REQUEST CLIMB TO FL350", ra: "Y" });
+    expect(buildCpdlcRequest("descent", "5000")).toEqual({ text: "REQUEST DESCENT TO 5000 FT", ra: "Y" });
+    expect(buildCpdlcRequest("direct", "lam")).toEqual({ text: "REQUEST DIRECT TO LAM", ra: "Y" });
+    expect(buildCpdlcRequest("speed", "M78")).toEqual({ text: "REQUEST M.78", ra: "Y" });
+    expect(buildCpdlcRequest("heading", "90")).toEqual({ text: "REQUEST HEADING 090", ra: "Y" });
+  });
+
+  it("adds the reason at the end (seen live: REQUEST FL330 DUE TO A/C PERFORMANCE)", () => {
+    expect(buildCpdlcRequest("level", "FL330", "performance")).toEqual({ text: "REQUEST FL330 DUE TO A/C PERFORMANCE", ra: "Y" });
+    expect(buildCpdlcRequest("direct", "LAM", "weather")).toEqual({ text: "REQUEST DIRECT TO LAM DUE TO WEATHER", ra: "Y" });
+    expect(buildCpdlcRequest("free", "hello", "weather")).toEqual({ text: "HELLO", ra: "N" });
   });
 
   it("sends free text upper case, on one line, without @ and needing no answer", () => {

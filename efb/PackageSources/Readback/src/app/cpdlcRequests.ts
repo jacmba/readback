@@ -1,16 +1,26 @@
-import { cpdlcField, CpdlcMessage, ResponseAttribute } from "../datalink";
+import { CpdlcMessage, ResponseAttribute } from "../datalink";
 import { MAX_TELEX, normalizeTelex } from "./acars";
 
 /** Requests the pilot can build on the CPDLC page */
-export type CpdlcRequestKind = "climb" | "descent" | "direct" | "speed" | "heading" | "free";
+export type CpdlcRequestKind = "level" | "climb" | "descent" | "direct" | "speed" | "heading" | "free";
 
 export const CPDLC_REQUESTS: ReadonlyArray<{ id: CpdlcRequestKind; label: string; placeholder: string }> = [
+  { id: "level", label: "Level", placeholder: "Level, e.g. FL330" },
   { id: "climb", label: "Climb", placeholder: "Level, e.g. FL350 or 6000" },
   { id: "descent", label: "Descent", placeholder: "Level, e.g. FL240 or 5000" },
   { id: "direct", label: "Direct", placeholder: "Waypoint, e.g. LAM" },
   { id: "speed", label: "Speed", placeholder: "e.g. 250 or M.78" },
   { id: "heading", label: "Heading", placeholder: "e.g. 270" },
   { id: "free", label: "Free text", placeholder: "Message to the controller" },
+];
+
+/** Reason added to a request (ICAO "DUE TO ...") */
+export type CpdlcReason = "none" | "weather" | "performance";
+
+export const CPDLC_REASONS: ReadonlyArray<{ id: CpdlcReason; label: string; text: string }> = [
+  { id: "none", label: "No reason", text: "" },
+  { id: "weather", label: "Due to weather", text: "DUE TO WEATHER" },
+  { id: "performance", label: "Due to A/C performance", text: "DUE TO A/C PERFORMANCE" },
 ];
 
 /** A request ready to send: text (with "@" around the variable fields) and response attribute */
@@ -69,29 +79,45 @@ export function normalizeStation(value: string): string | null {
   return /^[A-Z][A-Z0-9]{2,7}$/.test(v) ? v : null;
 }
 
-/** Builds a request, or the problem with the value as a text for the user */
-export function buildCpdlcRequest(kind: CpdlcRequestKind, value: string): CpdlcRequestText | { error: string } {
+/**
+ * Builds a request, or the problem with the value as a text for the user. The text is plain, as other clients send it
+ * on Hoppie (seen live: "/data2/2//Y/REQUEST FL330 DUE TO A/C PERFORMANCE"), with the reason at the end.
+ */
+export function buildCpdlcRequest(
+  kind: CpdlcRequestKind,
+  value: string,
+  reason: CpdlcReason = "none",
+): CpdlcRequestText | { error: string } {
+  const request = requestText(kind, value);
+  if ("error" in request || kind === "free") return request;
+  const due = CPDLC_REASONS.find((r) => r.id === reason)?.text ?? "";
+  return due === "" ? request : { ...request, text: `${request.text} ${due}` };
+}
+
+function requestText(kind: CpdlcRequestKind, value: string): CpdlcRequestText | { error: string } {
   switch (kind) {
+    case "level":
     case "climb":
     case "descent": {
       const level = normalizeLevel(value);
       if (level === null) return { error: "Enter a level, e.g. FL350 or 6000." };
-      return { text: `REQUEST ${kind === "climb" ? "CLIMB" : "DESCENT"} TO ${cpdlcField(level)}`, ra: "Y" };
+      const verb = kind === "level" ? "" : kind === "climb" ? "CLIMB TO " : "DESCENT TO ";
+      return { text: `REQUEST ${verb}${level}`, ra: "Y" };
     }
     case "direct": {
       const waypoint = normalizeWaypoint(value);
       if (waypoint === null) return { error: "Enter a waypoint name, e.g. LAM." };
-      return { text: `REQUEST DIRECT TO ${cpdlcField(waypoint)}`, ra: "Y" };
+      return { text: `REQUEST DIRECT TO ${waypoint}`, ra: "Y" };
     }
     case "speed": {
       const speed = normalizeSpeed(value);
       if (speed === null) return { error: "Enter a speed, e.g. 250 or M.78." };
-      return { text: `REQUEST ${cpdlcField(speed)}`, ra: "Y" };
+      return { text: `REQUEST ${speed}`, ra: "Y" };
     }
     case "heading": {
       const heading = normalizeHeading(value);
       if (heading === null) return { error: "Enter a heading from 1 to 360." };
-      return { text: `REQUEST HEADING ${cpdlcField(heading)}`, ra: "Y" };
+      return { text: `REQUEST HEADING ${heading}`, ra: "Y" };
     }
     case "free": {
       const text = normalizeTelex(value.replace(/@/g, " ").replace(/\r?\n/g, " "));

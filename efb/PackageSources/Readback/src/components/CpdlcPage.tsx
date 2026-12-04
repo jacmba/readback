@@ -10,7 +10,7 @@ import {
 } from "@microsoft/msfs-sdk";
 
 import { uplinkStatus } from "../app/acars";
-import { CPDLC_REQUESTS, CpdlcRequestKind, downlinkStatus } from "../app/cpdlcRequests";
+import { CPDLC_REASONS, CPDLC_REQUESTS, CpdlcReason, CpdlcRequestKind, downlinkStatus } from "../app/cpdlcRequests";
 import { DatalinkService, LinkStatus, SendResult } from "../app/DatalinkService";
 import { CpdlcMessage, cpdlcDisplayText, SessionSnapshot } from "../datalink";
 import { Pressable } from "./Pressable";
@@ -29,7 +29,7 @@ export function logonText(session: SessionSnapshot): string {
     case "requested":
       return `Logon requested to ${session.station ?? ""}: waiting for the answer.`;
     case "logged-on":
-      return `Logged on to ${session.currentAuthority ?? ""}.`;
+      return `Logged on to ${session.currentAuthority ?? ""}${session.unitName !== null ? ` (${session.unitName})` : ""}.`;
     case "rejected":
       return "The station rejected the logon.";
   }
@@ -47,7 +47,8 @@ export class CpdlcPage extends DisplayComponent<CpdlcPageProps> {
   private readonly busy = Subject.create(false);
   private readonly error = Subject.create("");
   private readonly station = Subject.create("");
-  private readonly requestKind = Subject.create<CpdlcRequestKind>("climb");
+  private readonly requestKind = Subject.create<CpdlcRequestKind>("level");
+  private readonly reason = Subject.create<CpdlcReason>("none");
   private readonly requestValue = Subject.create("");
   private readonly listRef = FSComponent.createRef<HTMLDivElement>();
   private listNodes: VNode[] = [];
@@ -215,10 +216,20 @@ export class CpdlcPage extends DisplayComponent<CpdlcPageProps> {
           <div class="rb-field">
             <TextBox model={this.requestValue} placeholder={placeholder} />
           </div>
+          <div class={this.requestKind.map((k) => (k === "free" ? "rb-hidden" : "rb-choices rb-reasons"))}>
+            {CPDLC_REASONS.map((r) => (
+              <Pressable
+                class={this.reason.map((v) => (v === r.id ? "rb-choice rb-choice-active" : "rb-choice"))}
+                onPress={(): void => this.reason.set(r.id)}
+              >
+                {r.label}
+              </Pressable>
+            ))}
+          </div>
           <div class="rb-actions">
             {this.button("Send", true, canSend, () =>
               void this.submit(
-                () => service.cpdlcRequest(this.requestKind.get(), this.requestValue.get()),
+                () => service.cpdlcRequest(this.requestKind.get(), this.requestValue.get(), this.reason.get()),
                 () => this.requestValue.set(""),
               ),
             )}

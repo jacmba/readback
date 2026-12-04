@@ -1,4 +1,4 @@
-import { allowedResponses, cpdlcLines, requiresResponse } from "./cpdlc";
+import { allowedResponses, cpdlcDisplayText, cpdlcLines, requiresResponse } from "./cpdlc";
 import { Emitter } from "./events";
 import { CpdlcMessage, CpdlcPacket, ResponseAttribute, StandardResponse } from "./types";
 
@@ -13,6 +13,8 @@ export interface SessionSnapshot {
   currentAuthority: string | null;
   /** Next data authority, announced by the current one before a handover */
   nextAuthority: string | null;
+  /** Name of the current ATC unit, from "CURRENT ATC UNIT@_@LKAA@_@PRAHA CONTROL" ("PRAHA CONTROL"), null if unknown */
+  unitName: string | null;
 }
 
 export interface CpdlcSessionOptions {
@@ -58,7 +60,7 @@ export class CpdlcSession {
   private minCounter = 0;
   private idCounter = 0;
   private logonMin: number | null = null;
-  private state: SessionSnapshot = { logon: "none", station: null, currentAuthority: null, nextAuthority: null };
+  private state: SessionSnapshot = { logon: "none", station: null, currentAuthority: null, nextAuthority: null, unitName: null };
   private history: CpdlcMessage[] = [];
 
   constructor(options: CpdlcSessionOptions) {
@@ -88,7 +90,7 @@ export class CpdlcSession {
     this.minCounter = 0;
     const message = this.record("downlink", target, { min: this.nextMin(), mrn: null, ra: "Y", text: "REQUEST LOGON" });
     this.logonMin = message.min;
-    this.state = { logon: "requested", station: target, currentAuthority: null, nextAuthority: null };
+    this.state = { logon: "requested", station: target, currentAuthority: null, nextAuthority: null, unitName: null };
     this.changed.emit();
     try {
       await this.send(target, this.packetOf(message));
@@ -105,7 +107,7 @@ export class CpdlcSession {
   /** Sends LOGOFF to the current (or requested) station and forgets the connection. */
   public async logoff(): Promise<void> {
     const station = this.state.currentAuthority ?? this.state.station;
-    this.state = { logon: "none", station: null, currentAuthority: null, nextAuthority: null };
+    this.state = { logon: "none", station: null, currentAuthority: null, nextAuthority: null, unitName: null };
     this.logonMin = null;
     this.closeOpen();
     this.changed.emit();
@@ -169,7 +171,7 @@ export class CpdlcSession {
     const station = from.toUpperCase();
     const message = this.record("uplink", station, packet);
     message.state = requiresResponse(packet.ra) ? "open" : "closed";
-    const text = packet.text.replace(/@/g, " ").replace(/\s+/g, " ").trim().toUpperCase();
+    const text = cpdlcDisplayText(packet.text).toUpperCase();
 
     // an uplink that answers one of our downlinks closes it
     if (packet.mrn !== null) {
@@ -192,6 +194,12 @@ export class CpdlcSession {
 
     if (/^(SERVICE TERMINATED|LOGOFF)\b/.test(text)) {
       this.endConnection(station);
+    } else if (/^CURRENT ATC UNIT\b/.test(text)) {
+      // "CURRENT ATC UNIT@_@LKAA@_@PRAHA CONTROL" (seen live on Hoppie after LOGON ACCEPTED): station and unit name
+      const fields = cpdlcLines(packet.text).slice(1);
+      if (this.state.logon === "logged-on" && this.state.currentAuthority === station && fields.length > 1) {
+        this.state = { ...this.state, unitName: fields.slice(1).join(" ").toUpperCase() };
+      }
     } else {
       const next = /^(NEXT DATA AUTHORITY|HANDOVER)\b/.test(text) ? cpdlcLines(packet.text.replace(/^[^@]*/, ""))[0] : undefined;
       if (next) this.state = { ...this.state, nextAuthority: next.toUpperCase() };
@@ -224,13 +232,13 @@ export class CpdlcSession {
 
   private applyLogonAnswer(station: string, text: string, request: CpdlcMessage): void {
     if (/^LOGON ACCEPTED\b/.test(text) || /^ACCEPTED\b/.test(text)) {
-      this.state = { logon: "logged-on", station, currentAuthority: station, nextAuthority: null };
+      this.state = { logon: "logged-on", station, currentAuthority: station, nextAuthority: null, unitName: null };
       this.logonMin = null;
     } else if (/^STANDBY\b/.test(text)) {
       // keep waiting
     } else {
       // UNABLE, LOGON REJECTED, ... (anything else answering the logon request)
-      this.state = { logon: "rejected", station: null, currentAuthority: null, nextAuthority: null };
+      this.state = { logon: "rejected", station: null, currentAuthority: null, nextAuthority: null, unitName: null };
       this.logonMin = null;
       request.state = "answered";
     }
@@ -238,7 +246,7 @@ export class CpdlcSession {
 
   private endConnection(station: string): void {
     if (this.state.currentAuthority === station || this.state.station === station) {
-      this.state = { logon: "none", station: null, currentAuthority: null, nextAuthority: null };
+      this.state = { logon: "none", station: null, currentAuthority: null, nextAuthority: null, unitName: null };
       this.logonMin = null;
       this.closeOpen();
     }

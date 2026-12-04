@@ -382,11 +382,11 @@ CPDLC publish their logon code, usually a four-letter code such as <span class="
   <div class="hdr"><img src="images/readback-256.png" alt=""><span class="ttl">READBACK</span><span class="badge on">ONLINE &middot; IBE3456</span></div>
   <div class="tabs"><span class="tab">Messages</span><span class="tab on">CPDLC<span class="count">1</span></span><span class="tab">Settings</span></div>
   <div class="body">
-    <div class="card"><span class="ok">Logged on to EDYY.</span>
+    <div class="card"><span class="ok">Logged on to EDYY (LANGEN RADAR).</span>
       <div class="lbl">ATC station</div><div class="in">EDYY</div>
       <div class="row" style="margin:1.6mm 0 0"><span class="b">Logon</span><span class="b">Logoff</span></div></div>
     <div class="card"><div class="lbl" style="margin-top:0">Request</div>
-      <div class="row"><span class="b sel">Climb</span><span class="b">Descent</span><span class="b">Direct</span><span class="b">Speed</span><span class="b">Heading</span><span class="b">Free text</span></div>
+      <div class="row"><span class="b">Level</span><span class="b sel">Climb</span><span class="b">Descent</span><span class="b">Direct</span><span class="b">Speed</span><span class="b">Heading</span><span class="b">Free text</span></div>
       <div class="in">FL370</div>
       <div class="row" style="margin:1.6mm 0 0"><span class="b pri">Send</span></div></div>
     <div class="entry unread"><div class="meta">14:52:10Z &nbsp; FROM <span class="k">EDYY</span> &middot; <span class="k">CPDLC</span></div>
@@ -407,7 +407,8 @@ CPDLC publish their logon code, usually a four-letter code such as <span class="
 <tr><td>Logon requested to &hellip;: waiting for the answer.</td><td>The request has been sent; the controller has to accept
 it. This may take a minute or two.</td></tr>
 <tr><td>Logged on to &hellip;</td><td>The controller accepted: that station is your <em>current data authority</em>, and you
-can send requests.</td></tr>
+can send requests. When the controller sends the name of the unit, it is shown in brackets, for example
+<em>Logged on to LKAA (PRAHA CONTROL).</em></td></tr>
 <tr><td>The station rejected the logon.</td><td>The controller did not accept it (wrong callsign, no flight plan, not
 their airspace&hellip;). Check and try again, or ask by voice.</td></tr>
 </tbody>
@@ -421,6 +422,7 @@ when you disconnect in Settings.</p>
 <table>
 <thead><tr><th class="w20">Request</th><th class="w25">Value</th><th>Sent as</th></tr></thead>
 <tbody>
+<tr><td>Level</td><td><span class="mono">330</span> or <span class="mono">FL330</span></td><td><span class="mono">REQUEST FL330</span></td></tr>
 <tr><td>Climb</td><td><span class="mono">370</span>, <span class="mono">FL370</span> or <span class="mono">6000</span></td><td><span class="mono">REQUEST CLIMB TO FL370</span></td></tr>
 <tr><td>Descent</td><td><span class="mono">240</span> or <span class="mono">5000</span> (feet)</td><td><span class="mono">REQUEST DESCENT TO FL240</span></td></tr>
 <tr><td>Direct</td><td>Waypoint, e.g. <span class="mono">LAM</span></td><td><span class="mono">REQUEST DIRECT TO LAM</span></td></tr>
@@ -429,6 +431,9 @@ when you disconnect in Settings.</p>
 <tr><td>Free text</td><td>Any text, up to 220 characters</td><td>The text, needing no answer</td></tr>
 </tbody>
 </table>
+<p>Under the value you can add a reason: <span class="btn sec">No reason</span>, <span class="btn sec">Due to
+weather</span> or <span class="btn sec">Due to A/C performance</span>, which is added at the end, for example
+<span class="mono">REQUEST FL330 DUE TO A/C PERFORMANCE</span>.</p>
 <p>Choose the request, enter the value and press <span class="btn">Send</span>. A request stays <em>AWAITING ANSWER</em>
 until the controller replies; then it shows the answer (<em>ANSWERED: &hellip;</em>), or <em>STANDBY RECEIVED</em> if the
 controller asked you to wait. A request nobody answers in 10 minutes is marked <em>NO ANSWER</em>.</p>

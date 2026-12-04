@@ -41,7 +41,7 @@ describe("logon and logoff", () => {
 
   it("becomes logged on when the station accepts (MRN = logon MIN)", async () => {
     const { session } = await loggedOn();
-    expect(session.snapshot).toEqual({ logon: "logged-on", station: "EDGG", currentAuthority: "EDGG", nextAuthority: null });
+    expect(session.snapshot).toEqual({ logon: "logged-on", station: "EDGG", currentAuthority: "EDGG", nextAuthority: null, unitName: null });
     expect(session.messages[0]).toMatchObject({ text: "REQUEST LOGON", state: "answered", answer: "LOGON ACCEPTED" });
   });
 
@@ -80,7 +80,7 @@ describe("logon and logoff", () => {
     const { session, sent } = await loggedOn();
     await session.logoff();
     expect(sent[sent.length - 1]).toEqual({ to: "EDGG", packet: { min: 2, mrn: null, ra: "N", text: "LOGOFF" } });
-    expect(session.snapshot).toEqual({ logon: "none", station: null, currentAuthority: null, nextAuthority: null });
+    expect(session.snapshot).toEqual({ logon: "none", station: null, currentAuthority: null, nextAuthority: null, unitName: null });
   });
 
   it("restarts the MIN counter at a new logon", async () => {
@@ -104,12 +104,20 @@ describe("data authority", () => {
     expect(session.snapshot).toMatchObject({ currentAuthority: "EDGG", nextAuthority: "EDMM" });
   });
 
+  it("reads the next authority and the unit name in the @_@ field format of Hoppie", async () => {
+    const { session } = await loggedOn();
+    session.handleUplink("EDGG", { min: 2, mrn: null, ra: "NE", text: "CURRENT ATC UNIT@_@EDGG@_@LANGEN RADAR" });
+    expect(session.snapshot).toMatchObject({ currentAuthority: "EDGG", unitName: "LANGEN RADAR" });
+    session.handleUplink("EDGG", { min: 3, mrn: null, ra: "NE", text: "NEXT DATA AUTHORITY@_@EDMM@_@MUENCHEN RADAR" });
+    expect(session.snapshot).toMatchObject({ currentAuthority: "EDGG", nextAuthority: "EDMM" });
+  });
+
   it("changes the current authority when the logon to the next one is accepted", async () => {
     const { session } = await loggedOn();
     session.handleUplink("EDGG", { min: 2, mrn: null, ra: "NE", text: "NEXT DATA AUTHORITY @EDMM@" });
     await session.logon("EDMM");
     session.handleUplink("EDMM", { min: 1, mrn: 1, ra: "NE", text: "LOGON ACCEPTED" });
-    expect(session.snapshot).toEqual({ logon: "logged-on", station: "EDMM", currentAuthority: "EDMM", nextAuthority: null });
+    expect(session.snapshot).toEqual({ logon: "logged-on", station: "EDMM", currentAuthority: "EDMM", nextAuthority: null, unitName: null });
   });
 });
 

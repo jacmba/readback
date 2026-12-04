@@ -55,6 +55,9 @@ describe("text helpers", () => {
   });
   it("splits lines", () => {
     expect(cpdlcLines("LINE ONE@LINE TWO@@ LINE 3")).toEqual(["LINE ONE", "LINE TWO", "LINE 3"]);
+    // empty fields "_" (Hoppie, seen live)
+    expect(cpdlcLines("CURRENT ATC UNIT@_@LKAA@_@PRAHA CONTROL")).toEqual(["CURRENT ATC UNIT", "LKAA", "PRAHA CONTROL"]);
+    expect(cpdlcDisplayText("CURRENT ATC UNIT@_@LKAA@_@PRAHA CONTROL")).toBe("CURRENT ATC UNIT LKAA PRAHA CONTROL");
   });
   it("wraps a variable field", () => {
     expect(cpdlcField("FL350")).toBe("@FL350@");

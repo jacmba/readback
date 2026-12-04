@@ -90,9 +90,13 @@ comes back in the log (pending).
 - `DatalinkService`: `cpdlcLogon`, `cpdlcLogoff`, `cpdlcRequest` (all through `formSend`). Uplinks of the session station
   (requested, current or next authority) go to the CPDLC page (`cpdlcUplink`, `cpdlcUnread*`, EFB notification);
   others (and clearance answers) stay in Messages as before. `session.checkTimeouts()` runs on every poll result (10 min).
-- Request formats: `REQUEST CLIMB TO @FL350@`, `REQUEST DESCENT TO @5000 FT@`, `REQUEST DIRECT TO @LAM@`,
-  `REQUEST @M.78@` / `REQUEST @250 KT@`, `REQUEST HEADING @090@` (RA `Y`); free text RA `N`. Not confirmed against
-  TopSky/controllers: check how they show up.
+- Request formats: plain text, as seen live on Hoppie (`/data2/2//Y/REQUEST FL330 DUE TO A/C PERFORMANCE`):
+  `REQUEST FL330`, `REQUEST CLIMB TO FL350`, `REQUEST DESCENT TO 5000 FT`, `REQUEST DIRECT TO LAM`, `REQUEST M.78` /
+  `REQUEST 250 KT`, `REQUEST HEADING 090` (RA `Y`), optional `DUE TO WEATHER` / `DUE TO A/C PERFORMANCE`; free text RA `N`.
+- **Seen live** (2026-12-04, Hoppie log): logon answer `/data2/3/1/NE/LOGON ACCEPTED` (MRN = our logon MIN), then
+  `/data2/4//NE/CURRENT ATC UNIT@_@LKAA@_@PRAHA CONTROL`. `@_@` separates fields, `_` is an empty field: `cpdlcLines`
+  drops it; the unit name is shown on the logon card (`SessionSnapshot.unitName`). The NEXT DATA AUTHORITY format is
+  not seen yet: parsed as `NEXT DATA AUTHORITY@_@EDMM@...` or `NEXT DATA AUTHORITY @EDMM@` (first field = station).
 - Unread: a click on an entry marks it read (Messages: `log.markRead`; CPDLC: `markCpdlcRead`); leaving the tab marks all.
 - **To check live**: logon accepted / rejected texts, handover (NEXT DATA AUTHORITY, then the next station's uplinks),
   answers to requests linked by MRN, the open protocol facts above.

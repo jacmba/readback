@@ -31,17 +31,20 @@ export function decodeCpdlc(packet: string): CpdlcPacket | null {
   };
 }
 
-/** Text for display: "@" marks removed, whitespace collapsed ("CONTACT @WIEN CTR@ @133.80" -> "CONTACT WIEN CTR 133.80") */
+/**
+ * Text for display: "@" marks and empty fields ("_", as in "CURRENT ATC UNIT@_@LKAA@_@PRAHA CONTROL") removed,
+ * whitespace collapsed ("CONTACT @WIEN CTR@ @133.80" -> "CONTACT WIEN CTR 133.80")
+ */
 export function cpdlcDisplayText(text: string): string {
-  return text.replace(/@/g, " ").replace(/\s+/g, " ").trim();
+  return cpdlcLines(text).join(" ");
 }
 
-/** The lines of a text: the parts between "@" line feeds that are not empty */
+/** The fields of a text: the parts between "@" marks, without empty ones and "_" placeholders */
 export function cpdlcLines(text: string): string[] {
   return text
     .split("@")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter((line) => line.length > 0 && line !== "_");
 }
 
 /** Wraps a value as a variable field of a request ("FL350" -> "@FL350@"). "@" inside the value is removed. */
