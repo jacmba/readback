@@ -15,7 +15,9 @@ import { DataStore, FSComponent, Subject, VNode } from "@microsoft/msfs-sdk";
 
 import { DatalinkService, LinkStatus } from "./app/DatalinkService";
 import { LogEntry } from "./app/MessageLog";
+import { CpdlcMessage } from "./datalink";
 import { KeyValueStore } from "./app/settings";
+import { CpdlcPage } from "./components/CpdlcPage";
 import { MessagesPage } from "./components/MessagesPage";
 import { Pressable } from "./components/Pressable";
 import { SettingsPage } from "./components/SettingsPage";
@@ -75,6 +77,11 @@ function notificationText(entry: LogEntry): string | null {
   }
 }
 
+/** Text of the EFB notification for an uplink of the CPDLC connection */
+function cpdlcNotificationText(message: CpdlcMessage): string {
+  return `Readback: CPDLC message from ${message.station}`;
+}
+
 interface ReadbackViewProps extends RequiredProps<AppViewProps, "bus"> {
   service: DatalinkService;
 }
@@ -86,6 +93,7 @@ class ReadbackView extends AppView<ReadbackViewProps> {
   /** Settings first while not connected */
   private readonly activeTab: Subject<Tab>;
   private readonly unread: Subject<number>;
+  private readonly cpdlcUnread: Subject<number>;
   private readonly messagesHost = FSComponent.createRef<HTMLDivElement>();
   private messagesView: VNode | null = null;
   private previousTab: Tab;
@@ -97,6 +105,8 @@ class ReadbackView extends AppView<ReadbackViewProps> {
     this.activeTab = Subject.create<Tab>(props.service.connected ? "messages" : "settings");
     this.previousTab = this.activeTab.get();
     this.unread = Subject.create(props.service.log.unreadCount);
+    this.cpdlcUnread = Subject.create(props.service.cpdlcUnreadCount);
+    props.service.cpdlcUnreadChanged.subscribe((n) => this.cpdlcUnread.set(n));
     props.service.status.subscribe((s) => this.status.set(s));
     props.service.log.changed.subscribe(() => this.unread.set(this.service.log.unreadCount));
   }
@@ -107,6 +117,7 @@ class ReadbackView extends AppView<ReadbackViewProps> {
       if (tab === "messages") this.mountMessages();
       else this.unmountMessages();
       if (this.previousTab === "messages" && tab !== "messages") this.service.log.markAllRead();
+      if (this.previousTab === "cpdlc" && tab !== "cpdlc") this.service.markAllCpdlcRead();
       this.previousTab = tab;
     }, true);
   }
@@ -114,6 +125,7 @@ class ReadbackView extends AppView<ReadbackViewProps> {
   public onPause(): void {
     super.onPause();
     if (this.activeTab.get() === "messages") this.service.log.markAllRead();
+    if (this.activeTab.get() === "cpdlc") this.service.markAllCpdlcRead();
   }
 
   public render(): VNode {
@@ -131,20 +143,25 @@ class ReadbackView extends AppView<ReadbackViewProps> {
               onPress={(): void => this.activeTab.set(tab.id)}
             >
               <span>{tab.label}</span>
-              {tab.id === "messages" ? (
-                <span class={this.unread.map((n) => (n > 0 ? "rb-tab-count" : "rb-tab-count rb-hidden"))}>
-                  {this.unread.map((n) => (n > 99 ? "99+" : `${n}`))}
-                </span>
-              ) : null}
+              {tab.id === "messages" ? this.count(this.unread) : tab.id === "cpdlc" ? this.count(this.cpdlcUnread) : null}
             </Pressable>
           ))}
         </div>
         <div class="rb-content">
           {this.page("messages", <div class="rb-messages-host" ref={this.messagesHost} />)}
-          {this.page("cpdlc", <div class="rb-placeholder">Log on to a station to exchange clearances and requests.</div>)}
+          {this.page("cpdlc", <CpdlcPage service={this.service} />)}
           {this.page("settings", <SettingsPage service={this.service} store={simStore} />)}
         </div>
       </div>
+    );
+  }
+
+  /** Amber unread counter of a tab (hidden at zero) */
+  private count(unread: Subject<number>): VNode {
+    return (
+      <span class={unread.map((n) => (n > 0 ? "rb-tab-count" : "rb-tab-count rb-hidden"))}>
+        {unread.map((n) => (n > 99 ? "99+" : `${n}`))}
+      </span>
     );
   }
 
@@ -192,7 +209,10 @@ class Readback extends App {
   public async install(props: AppInstallProps): Promise<void> {
     Efb.loadCss(`${BASE_URL}/Readback.css`);
     const fromProps = props.notificationManager;
-    this.service.log.added.subscribe((entry) => this.notify(fromProps ?? this.notificationManager, entry));
+    this.service.log.added.subscribe((entry) => this.notify(fromProps ?? this.notificationManager, notificationText(entry)));
+    this.service.cpdlcUplink.subscribe((message) =>
+      this.notify(fromProps ?? this.notificationManager, cpdlcNotificationText(message)),
+    );
   }
 
   /** Every aircraft */
@@ -205,8 +225,7 @@ class Readback extends App {
   }
 
   /** No sound exists in the EFB: an incoming message is announced by a notification */
-  private notify(manager: NotificationManager, entry: LogEntry): void {
-    const description = notificationText(entry);
+  private notify(manager: NotificationManager, description: string | null): void {
     if (description === null) return;
     this.notificationCounter++;
     const notification: EfbTemporaryNotification = {

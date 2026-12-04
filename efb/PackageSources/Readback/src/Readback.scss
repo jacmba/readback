@@ -306,6 +306,7 @@ $tabs-height: 64px;
 }
 
 .rb-entry-unread {
+  cursor: pointer;
   border-left-color: $amber;
   background-color: $panel;
 }
@@ -362,4 +363,28 @@ $tabs-height: 64px;
   text-transform: uppercase;
   white-space: pre-wrap;
   word-wrap: break-word;
+}
+
+// CPDLC page: logon card
+.rb-logon-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.rb-logon-station {
+  flex: 1 1 auto;
+  margin-bottom: 0;
+}
+
+.rb-logon-logged-on {
+  color: $ok;
+}
+
+.rb-logon-requested {
+  color: $accent;
+}
+
+.rb-logon-rejected {
+  color: $bad;
 }

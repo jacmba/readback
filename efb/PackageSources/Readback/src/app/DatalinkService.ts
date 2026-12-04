@@ -1,5 +1,6 @@
 import {
   cpdlcDisplayText,
+  CpdlcMessage,
   CpdlcSession,
   DatalinkError,
   Emitter,
@@ -7,6 +8,7 @@ import {
   HttpTransport,
   IncomingMessage,
   Poller,
+  SessionSnapshot,
   StandardResponse,
   systemTimer,
   Timer,
@@ -23,6 +25,7 @@ import {
   validateDepartureClearance,
   validateTelex,
 } from "./acars";
+import { buildCpdlcRequest, CpdlcRequestKind, normalizeStation } from "./cpdlcRequests";
 import { MessageLog } from "./MessageLog";
 import { networkConfig, normalizeCallsign, ReadbackSettings, validateSettings } from "./settings";
 
@@ -73,6 +76,10 @@ export class DatalinkService {
   public readonly incoming = new Emitter<IncomingMessage[]>();
   /** ACARS traffic of the flight (telex, info, clearance) for the Messages page */
   public readonly log = new MessageLog();
+  /** Each uplink of the CPDLC connection (logged-on or requested station): shown on the CPDLC page, not in Messages */
+  public readonly cpdlcUplink = new Emitter<CpdlcMessage>();
+  /** Number of unread uplinks of the CPDLC page, after every change */
+  public readonly cpdlcUnreadChanged = new Emitter<number>();
 
   public readonly client: HoppieClient;
   public readonly session: CpdlcSession;
@@ -90,6 +97,8 @@ export class DatalinkService {
   private sendQueue: Promise<void> = Promise.resolve();
   /** Station asked for a departure clearance, and when */
   private pendingPdc: { station: string; time: number } | null = null;
+  /** Uplinks of the CPDLC page not seen yet */
+  private readonly cpdlcUnread = new Set<string>();
 
   constructor(options: DatalinkServiceOptions) {
     const now = options.now ?? ((): number => Date.now());
@@ -243,6 +252,54 @@ export class DatalinkService {
     return this.formSend(() => this.session.respond(id, response));
   }
 
+  /** CPDLC logon request to a station (REQUEST LOGON); the answer comes as an uplink (LOGON ACCEPTED, UNABLE...) */
+  public async cpdlcLogon(station: string): Promise<SendResult> {
+    const target = normalizeStation(station);
+    if (target === null) return { ok: false, error: "Enter the ATC station, e.g. EDDF (3 to 8 letters and digits)." };
+    const state = this.session.snapshot.logon;
+    if (state === "logged-on" || state === "requested") return { ok: false, error: "Log off first." };
+    return this.formSend(async () => {
+      await this.session.logon(target);
+    });
+  }
+
+  /** Logs off the CPDLC connection (or cancels a logon request) */
+  public async cpdlcLogoff(): Promise<SendResult> {
+    const state = this.session.snapshot.logon;
+    if (state !== "logged-on" && state !== "requested") return { ok: false, error: "Not logged on." };
+    return this.formSend(() => this.session.logoff());
+  }
+
+  /** Sends a request (climb, direct...) or free text to the current data authority */
+  public async cpdlcRequest(kind: CpdlcRequestKind, value: string): Promise<SendResult> {
+    if (this.session.snapshot.logon !== "logged-on") return { ok: false, error: "Log on to an ATC station first." };
+    const request = buildCpdlcRequest(kind, value);
+    if ("error" in request) return { ok: false, error: request.error };
+    return this.formSend(async () => {
+      await this.session.request(request.text, request.ra);
+    });
+  }
+
+  public get cpdlcUnreadCount(): number {
+    return this.cpdlcUnread.size;
+  }
+
+  public isCpdlcUnread(id: string): boolean {
+    return this.cpdlcUnread.has(id);
+  }
+
+  /** The pilot clicked an uplink of the CPDLC page */
+  public markCpdlcRead(id: string): void {
+    if (this.cpdlcUnread.delete(id)) this.cpdlcUnreadChanged.emit(this.cpdlcUnread.size);
+  }
+
+  /** The pilot left the CPDLC page */
+  public markAllCpdlcRead(): void {
+    if (this.cpdlcUnread.size === 0) return;
+    this.cpdlcUnread.clear();
+    this.cpdlcUnreadChanged.emit(0);
+  }
+
   /** Runs a send started by a form: only while connected and one at a time; errors become a text for the user */
   private async formSend(send: () => Promise<void>): Promise<SendResult> {
     const state = this.current.state;
@@ -294,6 +351,8 @@ export class DatalinkService {
 
   private onPollResult(error: unknown | null): void {
     if (this.current.state === "offline") return;
+    // CPDLC messages nobody answered time out (checked with every poll: at least every 75 s)
+    this.session.checkTimeouts();
     if (error === null) {
       this.update({ state: "online", lastPoll: this.client.status.lastPollSuccess, error: null });
       return;
@@ -311,12 +370,27 @@ export class DatalinkService {
     for (const message of messages) {
       switch (message.kind) {
         case "cpdlc": {
-          // every uplink is logged: a clearance (DCL) may come long after the request, from another station
-          // name, or be re-sent by the controller; until the CPDLC page exists, Messages is the only place to see it
+          // uplinks of the CPDLC connection go to the CPDLC page; any other (a clearance answering a request in
+          // Messages, a DCL re-sent long after it, a station we are not logged on to) is logged in Messages, with
+          // its response buttons, so that none is lost
+          const inSession = isSessionStation(this.session.snapshot, message.from);
+          const pdc = this.isPdcReply(message.from);
           const uplink = this.session.handleUplink(message.from, message.packet);
-          const kind = this.isPdcReply(message.from) ? "pdc" : "cpdlc";
+          if (inSession && !pdc) {
+            this.cpdlcUnread.add(uplink.id);
+            this.cpdlcUnreadChanged.emit(this.cpdlcUnread.size);
+            this.cpdlcUplink.emit(uplink);
+            break;
+          }
           const text = cpdlcDisplayText(message.packet.text);
-          this.log.add({ kind, direction: "in", peer: message.from, text, time: message.time, cpdlcId: uplink.id });
+          this.log.add({
+            kind: pdc ? "pdc" : "cpdlc",
+            direction: "in",
+            peer: message.from,
+            text,
+            time: message.time,
+            cpdlcId: uplink.id,
+          });
           break;
         }
         case "telex": {
@@ -349,6 +423,15 @@ export class DatalinkService {
 }
 
 /** A short explanation of a failed request for the user */
+/** True when the station is the one of the CPDLC connection (requested, current or next data authority) */
+function isSessionStation(snapshot: SessionSnapshot, from: string): boolean {
+  const station = from.toUpperCase();
+  return (
+    (snapshot.logon === "requested" || snapshot.logon === "logged-on") &&
+    (snapshot.station === station || snapshot.currentAuthority === station || snapshot.nextAuthority === station)
+  );
+}
+
 export function describeError(error: unknown): string {
   if (error instanceof DatalinkError) {
     if (error.callsignInUse) return "The callsign is already in use on the network. Choose another one.";

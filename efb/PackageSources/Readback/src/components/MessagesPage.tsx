@@ -142,15 +142,16 @@ export class MessagesPage extends DisplayComponent<MessagesPageProps> {
     }
     for (const entry of entries) {
       const cls = `rb-entry rb-entry-${entry.direction}${entry.read ? "" : " rb-entry-unread"}`;
+      // a click on an unread entry marks it read (and takes it off the counter of the tab)
       const node: VNode = (
-        <div class={cls}>
+        <Pressable class={cls} onPress={(): void => void this.props.service.log.markRead(entry.id)}>
           <div class="rb-entry-head">
             <span class="rb-entry-time">{formatUtc(entry.time)}</span>
             <span class={`rb-entry-kind rb-kind-${entry.kind}`}>{entryHeading(entry)}</span>
           </div>
           <div class="rb-mono">{entry.text}</div>
           {entry.cpdlcId !== undefined ? this.uplinkActions(entry.cpdlcId) : null}
-        </div>
+        </Pressable>
       );
       this.logNodes.push(node);
       FSComponent.render(node, list);

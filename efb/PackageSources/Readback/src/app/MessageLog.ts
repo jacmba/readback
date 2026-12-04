@@ -65,6 +65,15 @@ export class MessageLog {
     return full;
   }
 
+  /** Marks one entry read (the pilot clicked it). Returns false when it was read already or is unknown. */
+  public markRead(id: string): boolean {
+    const index = this.list.findIndex((e) => e.id === id);
+    if (index < 0 || this.list[index].read) return false;
+    this.list = this.list.map((e, i) => (i === index ? { ...e, read: true } : e));
+    this.changed.emit(this.list);
+    return true;
+  }
+
   public markAllRead(): void {
     if (this.list.every((e) => e.read)) return;
     this.list = this.list.map((e) => (e.read ? e : { ...e, read: true }));

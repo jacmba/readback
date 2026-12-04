@@ -33,6 +33,20 @@ describe("MessageLog", () => {
     expect(changes).toEqual([1, 1]);
   });
 
+  it("marks one entry read when the pilot clicks it", () => {
+    const log = new MessageLog();
+    const changes: number[] = [];
+    const one = log.add(entry("in", "ONE"));
+    log.add(entry("in", "TWO"));
+    log.changed.subscribe(() => changes.push(log.unreadCount));
+    expect(log.markRead(one.id)).toBe(true);
+    expect(log.markRead(one.id)).toBe(false);
+    expect(log.markRead("unknown")).toBe(false);
+    expect(log.unreadCount).toBe(1);
+    expect(log.entries.map((e) => e.read)).toEqual([false, true]);
+    expect(changes).toEqual([1]);
+  });
+
   it("emits each added entry with a unique id", () => {
     const log = new MessageLog();
     const added: LogEntry[] = [];

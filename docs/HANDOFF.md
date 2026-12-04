@@ -10,7 +10,7 @@ Development so far was done with Claude Code; it continues in Cursor from here. 
 | 2. Hoppie/SayIntentions protocol client | Done: `src/datalink/`, unit-tested |
 | 3. Settings page and connection status | Done. **Checked in the sim**: Connect with a Hoppie code goes ONLINE |
 | 4. ACARS: telex, PDC/DCL, ATIS/METAR/TAF | Done in code, unit-tested. **To check in the sim** (list below) |
-| 5. CPDLC: logon/logoff, uplinks and responses, requests | **Next** |
+| 5. CPDLC: logon/logoff, uplinks and responses, requests | Done in code (v0.2.0), unit-tested. **To check with a live controller** |
 | 6. Notifications and keyboard capture checked in the sim | To do |
 | 7. Installer, icon, branding | Done (`installer/`, `branding/`) |
 | 8. User manual and release 1.0 | Manual done (`docs/manual/`, in the installer); release pending the code-signing certificate |
@@ -81,19 +81,21 @@ magknight docs). Confirm with a real controller (VATSIM/IVAO) before closing mil
 Done when: tests + build green (yes), and in the sim a METAR request shows the METAR and a telex to your own callsign
 comes back in the log (pending).
 
-## Milestone 5 — CPDLC
+## Milestone 5 — CPDLC (v0.2.0, done in code)
 
-`components/CpdlcPage.tsx` on top of `service.session` (`CpdlcSession`, already tested):
-
-- Logon box: station ICAO (4 letters) + LOGON / LOGOFF; state (none / requested / logged-on / rejected), current and
-  next data authority.
-- Message list: uplinks with open state highlighted, response buttons from `session.availableResponses(id)`
-  (WILCO / UNABLE / STANDBY / ROGER / AFFIRM / NEGATIVE), answer shown when answered, timed-out greyed.
-- Request builder: level (`REQUEST CLIMB TO @FL350@`, `REQUEST DESCENT TO @FL240@`), `REQUEST DIRECT TO @WPT@`,
-  speed, heading, offset, free text; sent with `session.request(text)` (RA `Y`).
-- Call `session.checkTimeouts()` every ~30 s while logged on.
-- EFB notification for every uplink that needs a response; badge on the CPDLC tab.
-- Verify the open protocol facts above with a live controller.
+- **CPDLC tab** (`components/CpdlcPage.tsx`): logon card (ATC station, Logon / Logoff, state line, next data
+  authority), request card while logged on (Climb, Descent, Direct, Speed, Heading, Free text; texts and value checks in
+  `app/cpdlcRequests.ts`), then the dialogue of the flight, newest first: uplinks with response buttons, downlinks with
+  their state (AWAITING ANSWER, ANSWERED: ..., STANDBY RECEIVED, NO ANSWER).
+- `DatalinkService`: `cpdlcLogon`, `cpdlcLogoff`, `cpdlcRequest` (all through `formSend`). Uplinks of the session station
+  (requested, current or next authority) go to the CPDLC page (`cpdlcUplink`, `cpdlcUnread*`, EFB notification);
+  others (and clearance answers) stay in Messages as before. `session.checkTimeouts()` runs on every poll result (10 min).
+- Request formats: `REQUEST CLIMB TO @FL350@`, `REQUEST DESCENT TO @5000 FT@`, `REQUEST DIRECT TO @LAM@`,
+  `REQUEST @M.78@` / `REQUEST @250 KT@`, `REQUEST HEADING @090@` (RA `Y`); free text RA `N`. Not confirmed against
+  TopSky/controllers: check how they show up.
+- Unread: a click on an entry marks it read (Messages: `log.markRead`; CPDLC: `markCpdlcRead`); leaving the tab marks all.
+- **To check live**: logon accepted / rejected texts, handover (NEXT DATA AUTHORITY, then the next station's uplinks),
+  answers to requests linked by MRN, the open protocol facts above.
 
 ## Milestone 6 — In-sim checks
 

@@ -322,3 +322,92 @@ describe("DatalinkService ACARS", () => {
     });
   });
 });
+
+describe("DatalinkService CPDLC", () => {
+  async function loggedOn(): Promise<ReturnType<typeof setup>> {
+    const context = setup();
+    const { service, transport, timer } = context;
+    await service.connect(SETTINGS);
+    expect(await service.cpdlcLogon("eddf")).toEqual({ ok: true });
+    const logon = transport.requests[transport.requests.length - 1].fields;
+    expect(logon).toMatchObject({ type: "cpdlc", to: "EDDF", packet: "/data2/1//Y/REQUEST LOGON" });
+    transport.queue.push("ok {EDDF cpdlc {/data2/5/1/NE/LOGON ACCEPTED}}");
+    await timer.advance(20000);
+    expect(service.session.snapshot).toMatchObject({ logon: "logged-on", currentAuthority: "EDDF" });
+    return context;
+  }
+
+  it("refuses a wrong station and a logon while offline", async () => {
+    const { service, transport } = setup();
+    expect((await service.cpdlcLogon("E D")).ok).toBe(false);
+    expect(await service.cpdlcLogon("EDDF")).toEqual({ ok: false, error: "Connect first (see Settings)." });
+    expect(transport.requests).toHaveLength(0);
+  });
+
+  it("logs on, and shows the station's uplinks on the CPDLC page, not in Messages", async () => {
+    const { service, transport, timer } = await loggedOn();
+    const alerts: string[] = [];
+    service.cpdlcUplink.subscribe((m) => alerts.push(m.text));
+    expect(service.cpdlcUnreadCount).toBe(1);
+    transport.queue.push("ok {EDDF cpdlc {/data2/6//WU/CLIMB TO @FL350@}}");
+    await timer.advance(75000);
+    expect(alerts).toEqual(["CLIMB TO @FL350@"]);
+    expect(service.cpdlcUnreadCount).toBe(2);
+    expect(service.log.entries.filter((e) => e.kind === "cpdlc")).toHaveLength(0);
+    const uplink = service.session.messages[service.session.messages.length - 1];
+    expect(service.isCpdlcUnread(uplink.id)).toBe(true);
+    service.markCpdlcRead(uplink.id);
+    expect(service.isCpdlcUnread(uplink.id)).toBe(false);
+    expect(service.cpdlcUnreadCount).toBe(1);
+    service.markAllCpdlcRead();
+    expect(service.cpdlcUnreadCount).toBe(0);
+  });
+
+  it("still logs in Messages the uplinks of other stations", async () => {
+    const { service, transport, timer } = await loggedOn();
+    transport.queue.push("ok {EGKK cpdlc {/data2/1//WU/CLEARED TO ZZZZ}}");
+    await timer.advance(75000);
+    expect(service.log.entries[0]).toMatchObject({ kind: "cpdlc", peer: "EGKK" });
+    expect(service.cpdlcUnreadCount).toBe(1);
+  });
+
+  it("sends requests to the current data authority, and the answer closes them", async () => {
+    const { service, transport, timer } = await loggedOn();
+    const sent = service.cpdlcRequest("climb", "350");
+    await timer.advance(MIN_SEND_GAP_MS);
+    expect(await sent).toEqual({ ok: true });
+    const last = transport.requests[transport.requests.length - 1].fields;
+    expect(last).toMatchObject({ type: "cpdlc", to: "EDDF", packet: "/data2/2//Y/REQUEST CLIMB TO @FL350@" });
+    transport.queue.push("ok {EDDF cpdlc {/data2/7/2/WU/CLIMB TO @FL350@}}");
+    await timer.advance(20000);
+    const request = service.session.messages.find((m) => m.text === "REQUEST CLIMB TO @FL350@")!;
+    expect(request).toMatchObject({ state: "answered", answer: "CLIMB TO FL350" });
+    expect((await service.cpdlcRequest("climb", "x")).ok).toBe(false);
+  });
+
+  it("refuses requests before the logon", async () => {
+    const { service } = setup();
+    await service.connect(SETTINGS);
+    expect(await service.cpdlcRequest("direct", "LAM")).toEqual({ ok: false, error: "Log on to an ATC station first." });
+  });
+
+  it("logs off", async () => {
+    const { service, transport, timer } = await loggedOn();
+    const done = service.cpdlcLogoff();
+    await timer.advance(MIN_SEND_GAP_MS);
+    expect(await done).toEqual({ ok: true });
+    expect(transport.requests[transport.requests.length - 1].fields.packet).toMatch(/\/N\/LOGOFF$/);
+    expect(service.session.snapshot.logon).toBe("none");
+    expect((await service.cpdlcLogoff()).ok).toBe(false);
+  });
+
+  it("times out unanswered messages while polling", async () => {
+    const { service, timer } = await loggedOn();
+    const sent = service.cpdlcRequest("direct", "LAM");
+    await timer.advance(MIN_SEND_GAP_MS);
+    await sent;
+    await timer.advance(11 * 60 * 1000);
+    const request = service.session.messages.find((m) => m.text === "REQUEST DIRECT TO @LAM@")!;
+    expect(request.state).toBe("timed-out");
+  });
+});

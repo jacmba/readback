@@ -95,13 +95,15 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $package "layout.json"), ($layout | ConvertTo-Json -Depth 4), $utf8)
 
 $size = [long]($files | Measure-Object -Property Length -Sum).Sum
+# the version of the app is the one of package.json (also read by scripts\package.ps1)
+$version = (Get-Content -Raw (Join-Path $app "package.json") | ConvertFrom-Json).version
 $manifest = [ordered]@{
     dependencies         = @()
     content_type         = "MISC"
     title                = "Readback"
     manufacturer         = ""
     creator              = "Jacinsoft"
-    package_version      = "0.1.0"
+    package_version      = $version
     minimum_game_version = "1.0.0"
     release_notes        = [ordered]@{ neutral = [ordered]@{ LastUpdate = ""; OlderHistory = "" } }
     total_package_size   = "{0:D20}" -f $size

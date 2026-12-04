@@ -44,8 +44,8 @@
 <h2 id="what-is">What is Readback</h2>
 <p>Readback is an app for the <strong>electronic flight bag (EFB)</strong> of Microsoft Flight Simulator 2024. It gives
 <strong>every aircraft</strong> a datalink: you can exchange free-text messages (telex) with other pilots and controllers,
-request your departure clearance, get the ATIS, METAR and TAF of any airport, and receive and answer the CPDLC messages
-that a controller sends you, all without leaving the cockpit.</p>
+request your departure clearance, get the ATIS, METAR and TAF of any airport, and log on to a controller by
+<strong>CPDLC</strong> to receive clearances and send requests, all without leaving the cockpit.</p>
 <p>Because it lives in the EFB of the simulator, it works the same in an airliner, a business jet or a light aircraft,
 whether or not the aircraft has its own ACARS. It needs no program running outside the simulator.</p>
 
@@ -80,11 +80,6 @@ a sector name.</td></tr>
 </tbody>
 </table>
 
-<div class="note">
-<p>This version covers ACARS and the answers to the CPDLC messages that controllers send you. The CPDLC logon to a
-controller (and the requests you send from it) comes in a later version: the <strong>CPDLC</strong> tab is already
-there, waiting for it.</p>
-</div>
 </section>
 
 <!-- ============================================================ 2 -->
@@ -286,7 +281,8 @@ station, and the kind of message:</p>
 <tr><td>TELEX</td><td>Free-text messages, sent or received.</td></tr>
 <tr><td>CLEARANCE</td><td>Your departure clearance request, and what the station sends you in the next 30 minutes.</td></tr>
 <tr><td>INFO</td><td>METAR, TAF and ATIS requests and their answers.</td></tr>
-<tr><td>CPDLC</td><td>Any other CPDLC message a controller sends you, with its answer buttons.</td></tr>
+<tr><td>CPDLC</td><td>A CPDLC message from a station you are not logged on to, with its answer buttons. The messages of the
+station you are logged on to are on the <a href="#cpdlc-tab">CPDLC tab</a>.</td></tr>
 <tr><td>SYSTEM</td><td>Other network messages that Readback shows as they come.</td></tr>
 </tbody>
 </table>
@@ -295,8 +291,10 @@ station, and the kind of message:</p>
 <h2 id="unread">New messages and notifications</h2>
 <p>When a message arrives:</p>
 <ul>
-  <li>the <strong>Messages</strong> tab shows the number of unread messages in an amber circle;</li>
-  <li>unread entries are shown in <strong>amber</strong> until you leave the Messages tab;</li>
+  <li>its tab (<strong>Messages</strong> or <strong>CPDLC</strong>) shows the number of unread messages in an amber
+  circle;</li>
+  <li>unread entries are shown in <strong>amber</strong>. <strong>Click an entry</strong> to mark it read: it loses the
+  amber mark and the counter goes down by one. When you leave the tab, all its entries count as read;</li>
   <li>for a telex, a clearance or a CPDLC message, the EFB shows a <strong>notification</strong> for a few seconds, also
   when another EFB app is open.</li>
 </ul>
@@ -347,9 +345,11 @@ seconds and is shown as INFO.</p>
   does not answer, the list of the available ATIS is shown.</li>
 </ul>
 
-<h2 id="cpdlc">CPDLC messages</h2>
-<p>When a controller sends you a CPDLC message (a clearance, an instruction&hellip;), it appears in Messages with the
-buttons of the answers it allows:</p>
+<h2 id="cpdlc">Answering CPDLC messages</h2>
+<p>A CPDLC message (a clearance, an instruction&hellip;) comes with the buttons of the answers it allows. It appears in
+Messages when it answers your departure clearance request or comes from a station you are not logged on to; the
+messages of the station you are logged on to appear on the <a href="#cpdlc-tab">CPDLC tab</a>. The buttons are the
+same in both places:</p>
 <table>
 <thead><tr><th class="w30">Buttons</th><th>When</th></tr></thead>
 <tbody>
@@ -364,11 +364,82 @@ needs to be acknowledged with ROGER.</td></tr>
 <p>Press one: the answer is sent and the entry shows it (for example <em>WILCO SENT</em>). <span class="btn sec">STANDBY</span>
 tells the controller that you will answer later, and keeps the other buttons. Messages that need no answer have no
 buttons.</p>
-<div class="note">
-<p>The CPDLC <strong>logon</strong> to a controller, and the requests to a controller (climb, direct to&hellip;), come in
-a later version, in the <strong>CPDLC</strong> tab. Until then, Readback answers the CPDLC messages that controllers
-send to your callsign, such as datalink departure clearances.</p>
+<p>A message left without an answer for 10 minutes is marked <em>NO RESPONSE (TIMED OUT)</em> and its buttons go
+away.</p>
+</section>
+
+<!-- ============================================================ 6 -->
+<section class="chapter" id="cpdlc-tab">
+<h1>CPDLC</h1>
+
+<h2 id="logon">Logging on to a controller</h2>
+<p>To exchange CPDLC messages with a controller, you <strong>log on</strong> to their station first. Controllers that offer
+CPDLC publish their logon code, usually a four-letter code such as <span class="mono">EDDF</span> or
+<span class="mono">EDYY</span>, in their controller information. Open the <strong>CPDLC</strong> tab, enter it in
+<strong>ATC station</strong> and press <span class="btn">Logon</span>.</p>
+
+<div class="efb">
+  <div class="hdr"><img src="images/readback-256.png" alt=""><span class="ttl">READBACK</span><span class="badge on">ONLINE &middot; IBE3456</span></div>
+  <div class="tabs"><span class="tab">Messages</span><span class="tab on">CPDLC<span class="count">1</span></span><span class="tab">Settings</span></div>
+  <div class="body">
+    <div class="card"><span class="ok">Logged on to EDYY.</span>
+      <div class="lbl">ATC station</div><div class="in">EDYY</div>
+      <div class="row" style="margin:1.6mm 0 0"><span class="b">Logon</span><span class="b">Logoff</span></div></div>
+    <div class="card"><div class="lbl" style="margin-top:0">Request</div>
+      <div class="row"><span class="b sel">Climb</span><span class="b">Descent</span><span class="b">Direct</span><span class="b">Speed</span><span class="b">Heading</span><span class="b">Free text</span></div>
+      <div class="in">FL370</div>
+      <div class="row" style="margin:1.6mm 0 0"><span class="b pri">Send</span></div></div>
+    <div class="entry unread"><div class="meta">14:52:10Z &nbsp; FROM <span class="k">EDYY</span> &middot; <span class="k">CPDLC</span></div>
+      <div class="txt">CLIMB TO FL370</div>
+      <div class="row"><span class="b pri">WILCO</span><span class="b pri">UNABLE</span><span class="b">STANDBY</span></div></div>
+    <div class="entry"><div class="meta">14:50:31Z &nbsp; TO <span class="k">EDYY</span> &middot; <span class="k">CPDLC</span></div>
+      <div class="txt">REQUEST CLIMB TO FL370</div>
+      <div class="meta">ANSWERED: CLIMB TO FL370</div></div>
+  </div>
 </div>
+<div class="mock-caption">The CPDLC tab: logged on, a climb request and the controller&rsquo;s answer waiting for WILCO.</div>
+
+<p>The line at the top of the card tells the state of the connection:</p>
+<table>
+<thead><tr><th class="w35">State</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>Not logged on to an ATC station.</td><td>No CPDLC connection.</td></tr>
+<tr><td>Logon requested to &hellip;: waiting for the answer.</td><td>The request has been sent; the controller has to accept
+it. This may take a minute or two.</td></tr>
+<tr><td>Logged on to &hellip;</td><td>The controller accepted: that station is your <em>current data authority</em>, and you
+can send requests.</td></tr>
+<tr><td>The station rejected the logon.</td><td>The controller did not accept it (wrong callsign, no flight plan, not
+their airspace&hellip;). Check and try again, or ask by voice.</td></tr>
+</tbody>
+</table>
+<p>When the controller hands you over to the next sector, the card shows <strong>Next data authority</strong>. Press
+<span class="btn sec">Logoff</span> when you leave the controller&rsquo;s airspace or end the flight; Readback also logs off
+when you disconnect in Settings.</p>
+
+<h2 id="requests">Sending requests</h2>
+<p>While logged on, the <strong>Request</strong> card lets you ask the controller:</p>
+<table>
+<thead><tr><th class="w20">Request</th><th class="w25">Value</th><th>Sent as</th></tr></thead>
+<tbody>
+<tr><td>Climb</td><td><span class="mono">370</span>, <span class="mono">FL370</span> or <span class="mono">6000</span></td><td><span class="mono">REQUEST CLIMB TO FL370</span></td></tr>
+<tr><td>Descent</td><td><span class="mono">240</span> or <span class="mono">5000</span> (feet)</td><td><span class="mono">REQUEST DESCENT TO FL240</span></td></tr>
+<tr><td>Direct</td><td>Waypoint, e.g. <span class="mono">LAM</span></td><td><span class="mono">REQUEST DIRECT TO LAM</span></td></tr>
+<tr><td>Speed</td><td><span class="mono">250</span> (knots) or <span class="mono">M.78</span></td><td><span class="mono">REQUEST 250 KT</span> / <span class="mono">REQUEST M.78</span></td></tr>
+<tr><td>Heading</td><td><span class="mono">270</span></td><td><span class="mono">REQUEST HEADING 270</span></td></tr>
+<tr><td>Free text</td><td>Any text, up to 220 characters</td><td>The text, needing no answer</td></tr>
+</tbody>
+</table>
+<p>Choose the request, enter the value and press <span class="btn">Send</span>. A request stays <em>AWAITING ANSWER</em>
+until the controller replies; then it shows the answer (<em>ANSWERED: &hellip;</em>), or <em>STANDBY RECEIVED</em> if the
+controller asked you to wait. A request nobody answers in 10 minutes is marked <em>NO ANSWER</em>.</p>
+
+<h2 id="dialogue">The CPDLC messages</h2>
+<p>Under the cards, the tab lists the CPDLC messages of the flight, newest first: what the controllers sent you
+(<strong>FROM</strong>) and what you sent (<strong>TO</strong>). Messages that need an answer have the buttons described
+in <a href="#cpdlc">Answering CPDLC messages</a>; read the instruction, then press <span class="btn">WILCO</span> (or
+the answer that fits) and carry it out.</p>
+<p>New messages from the controller are counted on the <strong>CPDLC</strong> tab and shown in amber until you click them
+or leave the tab, and the EFB shows a notification for each one.</p>
 </section>
 
 <!-- ============================================================ 6 -->
@@ -383,6 +454,8 @@ send to your callsign, such as datalink departure clearances.</p>
   <li>Request the <strong>ATIS</strong> and the <strong>METAR</strong> of your departure airport.</li>
   <li>If the controller offers datalink clearances, request the <strong>departure clearance</strong> with the ATIS letter
   you received, and answer the clearance with <span class="btn">WILCO</span>.</li>
+  <li>When a controller offers CPDLC, <strong>log on</strong> to their station in the CPDLC tab. Answer their messages
+  with <span class="btn">WILCO</span> and send your requests (climb, direct to&hellip;) from there.</li>
   <li>During the flight, ask for the ATIS, METAR or TAF of your destination and alternates, and exchange telex with
   other pilots or controllers.</li>
   <li>After landing, press <span class="btn sec">Disconnect</span> (or simply end the flight).</li>
@@ -429,6 +502,10 @@ the one you fly on, and that the callsign is exactly the one of your pilot clien
 (disconnect first).</td></tr>
 <tr><td>The ATIS request answers with nothing or with a list</td><td>No controller provides an ATIS there right now, or the
 listed ones did not answer. METAR and TAF work anyway.</td></tr>
+<tr><td>The logon stays on <em>waiting for the answer</em></td><td>The controller has to accept it, and may be busy. Check
+the station code in the controller information. A logon nobody answers is dropped after 10 minutes; you can then try
+again.</td></tr>
+<tr><td><em>Log on to an ATC station first.</em></td><td>Requests need a CPDLC connection: log on in the CPDLC tab.</td></tr>
 <tr><td>No departure clearance arrives</td><td>Not every controller offers datalink clearances. Check the station name
 (ATC station field) and ask by voice.</td></tr>
 </tbody>
