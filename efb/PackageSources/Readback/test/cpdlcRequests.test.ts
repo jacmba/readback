@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCpdlcRequest,
+  CPDLC_REQUESTS,
   downlinkStatus,
   normalizeHeading,
   normalizeLevel,
@@ -69,6 +70,82 @@ describe("buildCpdlcRequest", () => {
     expect(buildCpdlcRequest("climb", "high")).toEqual({ error: "Enter a level, e.g. FL350 or 6000." });
     expect(buildCpdlcRequest("free", "  ")).toEqual({ error: "Enter the message." });
     expect("error" in buildCpdlcRequest("free", "A".repeat(300))).toBe(true);
+  });
+});
+
+/** Text of a successfully built request */
+function textOf(request: ReturnType<typeof buildCpdlcRequest>): string {
+  return "text" in request ? request.text : `ERROR ${request.error}`;
+}
+
+describe("buildCpdlcRequest: requests without a value, reports and emergency", () => {
+  it("builds the value-less requests", () => {
+    expect(buildCpdlcRequest("expectHigher", "")).toEqual({ text: "WHEN CAN WE EXPECT HIGHER LEVEL", ra: "Y" });
+    expect(buildCpdlcRequest("expectLower", "")).toEqual({ text: "WHEN CAN WE EXPECT LOWER LEVEL", ra: "Y" });
+    expect(buildCpdlcRequest("voice", "")).toEqual({ text: "REQUEST VOICE CONTACT", ra: "Y" });
+  });
+
+  it("builds weather deviation requests with a direction (default either side)", () => {
+    expect(buildCpdlcRequest("weatherDeviation", "20")).toEqual({
+      text: "REQUEST WEATHER DEVIATION UP TO 20 NM EITHER SIDE OF ROUTE",
+      ra: "Y",
+    });
+    expect(textOf(buildCpdlcRequest("weatherDeviation", "5", "none", "left"))).toBe(
+      "REQUEST WEATHER DEVIATION UP TO 5 NM LEFT OF ROUTE",
+    );
+    expect(buildCpdlcRequest("weatherDeviation", "99", "none", "right")).toEqual({
+      text: "REQUEST WEATHER DEVIATION UP TO 99 NM RIGHT OF ROUTE",
+      ra: "Y",
+    });
+  });
+
+  it("rejects bad deviation distances", () => {
+    for (const bad of ["", "0", "00", "100", "-5", "2.5", "abc", "20NM"]) {
+      expect(buildCpdlcRequest("weatherDeviation", bad)).toEqual({ error: "Enter a distance from 1 to 99 NM." });
+    }
+  });
+
+  it("builds the level reports needing no answer", () => {
+    expect(buildCpdlcRequest("presentLevel", "350")).toEqual({ text: "PRESENT LEVEL FL350", ra: "N" });
+    expect(buildCpdlcRequest("leaving", "fl240")).toEqual({ text: "LEAVING FL240", ra: "N" });
+    expect(buildCpdlcRequest("maintaining", "6000")).toEqual({ text: "MAINTAINING 6000 FT", ra: "N" });
+    for (const kind of ["presentLevel", "leaving", "maintaining"] as const) {
+      expect(buildCpdlcRequest(kind, "high")).toEqual({ error: "Enter a level, e.g. FL350 or 6000." });
+    }
+  });
+
+  it("builds the value-less reports", () => {
+    expect(buildCpdlcRequest("backOnRoute", "")).toEqual({ text: "BACK ON ROUTE", ra: "N" });
+    expect(buildCpdlcRequest("clearOfWeather", "")).toEqual({ text: "CLEAR OF WEATHER", ra: "N" });
+  });
+
+  it("builds the emergency messages", () => {
+    expect(buildCpdlcRequest("panPan", "")).toEqual({ text: "PAN PAN PAN", ra: "Y" });
+    expect(buildCpdlcRequest("mayday", "")).toEqual({ text: "MAYDAY MAYDAY MAYDAY", ra: "Y" });
+    expect(buildCpdlcRequest("cancelEmergency", "")).toEqual({ text: "CANCEL EMERGENCY", ra: "Y" });
+  });
+
+  it("ignores the reason for every new kind", () => {
+    expect(buildCpdlcRequest("voice", "", "weather")).toEqual({ text: "REQUEST VOICE CONTACT", ra: "Y" });
+    expect(textOf(buildCpdlcRequest("weatherDeviation", "10", "performance", "left"))).toBe(
+      "REQUEST WEATHER DEVIATION UP TO 10 NM LEFT OF ROUTE",
+    );
+    expect(textOf(buildCpdlcRequest("presentLevel", "350", "weather"))).toBe("PRESENT LEVEL FL350");
+    expect(textOf(buildCpdlcRequest("mayday", "", "weather"))).toBe("MAYDAY MAYDAY MAYDAY");
+  });
+
+  it("keeps a placeholder only for the kinds that need a value", () => {
+    const noValue = CPDLC_REQUESTS.filter((r) => r.placeholder === "").map((r) => r.id);
+    expect(noValue).toEqual([
+      "expectHigher",
+      "expectLower",
+      "voice",
+      "backOnRoute",
+      "clearOfWeather",
+      "panPan",
+      "mayday",
+      "cancelEmergency",
+    ]);
   });
 });
 

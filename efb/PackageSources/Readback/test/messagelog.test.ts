@@ -62,4 +62,26 @@ describe("MessageLog", () => {
     expect(entryHeading(log.add(entry("in", "ONE")))).toBe("FROM TST123 · TELEX");
     expect(entryHeading(log.add({ ...entry("out", "TWO"), kind: "pdc", peer: "EGKK" }))).toBe("TO EGKK · CLEARANCE");
   });
+
+  it("updates an entry: moves it to the top, unread again, keeps the rest", () => {
+    const log = new MessageLog();
+    const one = log.add(entry("in", "ONE"));
+    log.add(entry("in", "TWO"));
+    log.markAllRead();
+    const added: string[] = [];
+    log.added.subscribe((e) => added.push(e.text));
+    const updated = log.update(one.id, { text: "ONE+", time: 5, cpdlcId: "c1" });
+    expect(updated).toMatchObject({ id: one.id, text: "ONE+", time: 5, cpdlcId: "c1", peer: "TST123", read: false });
+    expect(log.entries.map((e) => e.text)).toEqual(["ONE+", "TWO"]);
+    expect(log.unreadCount).toBe(1);
+    expect(added).toEqual(["ONE+"]);
+  });
+
+  it("does not update an unknown entry", () => {
+    const log = new MessageLog(1);
+    const one = log.add(entry("in", "ONE"));
+    log.add(entry("in", "TWO"));
+    expect(log.update(one.id, { text: "X" })).toBeNull();
+    expect(log.entries.map((e) => e.text)).toEqual(["TWO"]);
+  });
 });

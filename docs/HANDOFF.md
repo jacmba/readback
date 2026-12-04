@@ -74,6 +74,10 @@ magknight docs). Confirm with a real controller (VATSIM/IVAO) before closing mil
 - **Every CPDLC uplink is logged in Messages** (kind `cpdlc`, label CPDLC, amber, with its response buttons and an EFB
   notification), not only those within 30 min of a clearance request (those stay CLEARANCE). A DCL re-sent by the
   controller after the window was lost before (seen live 2026-12-03). Revisit when the CPDLC page exists (milestone 5).
+- **Departure clearance answers seen live** (Hoppie log, 2026-12-04): (a) one CPDLC uplink, RA `R`, `@` marks inline fields: `/data2/10258//R/@BLY68B@ CLRD TO @EGPH@ OFF @08R@ VIA @LAM1Z@ INIT CLB @5000FT@ SQUAWK @7603@ NEXT FREQ @124.230@`; (b) a multi-part DCL: each part is its own uplink (RA `NE`) whose text starts with `(n/m)` and contains REAL line feeds (`/data2/10//NE/(3/3) DCT<LF>INITIAL CLIMB FL370<LF>SQUAWK 3156<LF>NEXT FREQ AS PUBLISHED<LF>READ BACK SQUAWK ONLY. DCL END`). `cpdlcDisplayText` keeps real line breaks (per line: `@` marks removed, empty and `_` fields dropped, whitespace collapsed; lines joined with `
+`; `.rb-mono` is `pre-wrap`); `cpdlcLines` treats them as separators like `@`.
+- **Multi-part messages are merged in the Messages log** (`DatalinkService.logIncoming`, `app/multipart.ts`): an incoming telex or CPDLC uplink (not CPDLC-page uplinks) whose text starts with `(n/m)` (m >= 2) joins the entry of the same peer (case-insensitive), kind and m, if it arrives within 10 min of the first part and n is not there yet (a repeated n, or a new `(1/m)` after the group is complete, starts a new group). The entry text is the parts ordered by n without markers, joined with `
+`, plus `(PART 2 OF 3 MISSING)` / `(PARTS 1, 2 OF 3 MISSING)` while incomplete; its time is the latest part, it becomes unread, moves to the top and re-fires `log.added` (notification) via `MessageLog.update`. Its `cpdlcId` is the latest part that requires a response (else the latest part), so the response buttons keep working.
 - Text inputs are forced to upper case (`components/upperCase.ts`), except the Hoppie logon code and the
   SayIntentions key, which are case-sensitive.
 - Not done (v1.x): prefill of departure / destination / type from SimVars or SimBrief.
@@ -93,6 +97,7 @@ comes back in the log (pending).
 - Request formats: plain text, as seen live on Hoppie (`/data2/2//Y/REQUEST FL330 DUE TO A/C PERFORMANCE`):
   `REQUEST FL330`, `REQUEST CLIMB TO FL350`, `REQUEST DESCENT TO 5000 FT`, `REQUEST DIRECT TO LAM`, `REQUEST M.78` /
   `REQUEST 250 KT`, `REQUEST HEADING 090` (RA `Y`), optional `DUE TO WEATHER` / `DUE TO A/C PERFORMANCE`; free text RA `N`.
+- **CPDLC message menu** (`CPDLC_REQUESTS` with `group`, placeholder `""` = no value): besides the requests above, EXPECT HIGHER/LOWER LEVEL, VOICE CONTACT, WEATHER DEVIATION UP TO n NM LEFT/RIGHT OF/EITHER SIDE OF ROUTE (RA `Y`), reports PRESENT LEVEL / LEAVING / MAINTAINING `<level>`, BACK ON ROUTE, CLEAR OF WEATHER (RA `N`) and emergency PAN PAN PAN / MAYDAY MAYDAY MAYDAY / CANCEL EMERGENCY (RA `Y`). "Fill and confirm": selecting only prepares the message and a "Will send: ..." preview shows the exact text; only Send transmits. Reasons apply only to level/climb/descent/direct/speed/heading. **Not verified live**: the response attributes of the emergency downlinks (`Y`) and the report texts were chosen from the ICAO Doc 4444 message set, not yet checked against real Hoppie controllers.
 - **Seen live** (2026-12-04, Hoppie log): logon answer `/data2/3/1/NE/LOGON ACCEPTED` (MRN = our logon MIN), then
   `/data2/4//NE/CURRENT ATC UNIT@_@LKAA@_@PRAHA CONTROL`. `@_@` separates fields, `_` is an empty field: `cpdlcLines`
   drops it; the unit name is shown on the logon card (`SessionSnapshot.unitName`). The NEXT DATA AUTHORITY format is

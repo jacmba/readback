@@ -79,3 +79,33 @@ describe("response availability per RA", () => {
     expect(requiresResponse("NE")).toBe(false);
   });
 });
+
+describe("real DCL answers (Hoppie log)", () => {
+  const ONE = "/data2/10258//R/@BLY68B@ CLRD TO @EGPH@ OFF @08R@ VIA @LAM1Z@ INIT CLB @5000FT@ SQUAWK @7603@ NEXT FREQ @124.230@";
+  const THREE = "/data2/10//NE/(3/3) DCT\nINITIAL CLIMB FL370\nSQUAWK 3156\nNEXT FREQ AS PUBLISHED\nREAD BACK SQUAWK ONLY. DCL END";
+
+  it("decodes and displays the single-line clearance", () => {
+    const packet = decodeCpdlc(ONE)!;
+    expect(packet).toMatchObject({ min: 10258, mrn: null, ra: "R" });
+    expect(cpdlcDisplayText(packet.text)).toBe("BLY68B CLRD TO EGPH OFF 08R VIA LAM1Z INIT CLB 5000FT SQUAWK 7603 NEXT FREQ 124.230");
+    expect(requiresResponse(packet.ra)).toBe(true);
+  });
+
+  it("keeps the real line breaks of part 3/3", () => {
+    const packet = decodeCpdlc(THREE)!;
+    expect(packet).toMatchObject({ min: 10, mrn: null, ra: "NE" });
+    expect(cpdlcDisplayText(packet.text)).toBe(
+      "(3/3) DCT\nINITIAL CLIMB FL370\nSQUAWK 3156\nNEXT FREQ AS PUBLISHED\nREAD BACK SQUAWK ONLY. DCL END",
+    );
+    expect(requiresResponse(packet.ra)).toBe(false);
+  });
+
+  it("handles \\r\\n, blank lines and \"@\" inside a line", () => {
+    expect(cpdlcDisplayText("(3/3) DCT\r\nINITIAL CLIMB @FL370@\r\n\r\n  \r\nSQUAWK 3156\r\n")).toBe("(3/3) DCT\nINITIAL CLIMB FL370\nSQUAWK 3156");
+    expect(cpdlcDisplayText("A\n_\n@_@\nB")).toBe("A\nB");
+  });
+
+  it("treats real line breaks as separators in cpdlcLines", () => {
+    expect(cpdlcLines("CURRENT ATC UNIT\n_\nLKAA@PRAHA  CONTROL\r\nX")).toEqual(["CURRENT ATC UNIT", "LKAA", "PRAHA CONTROL", "X"]);
+  });
+});

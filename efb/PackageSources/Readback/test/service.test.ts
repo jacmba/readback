@@ -386,6 +386,28 @@ describe("DatalinkService CPDLC", () => {
     expect((await service.cpdlcRequest("climb", "x")).ok).toBe(false);
   });
 
+  it("sends a value-less message with its response attribute, and the deviation direction", async () => {
+    const { service, transport, timer } = await loggedOn();
+    const sent = service.cpdlcRequest("mayday", "");
+    await timer.advance(MIN_SEND_GAP_MS);
+    expect(await sent).toEqual({ ok: true });
+    expect(transport.requests[transport.requests.length - 1].fields).toMatchObject({
+      type: "cpdlc",
+      to: "EDDF",
+      packet: "/data2/2//Y/MAYDAY MAYDAY MAYDAY",
+    });
+    const report = service.cpdlcRequest("weatherDeviation", "15", "none", "left");
+    await timer.advance(MIN_SEND_GAP_MS);
+    expect(await report).toEqual({ ok: true });
+    expect(transport.requests[transport.requests.length - 1].fields.packet).toMatch(
+      /\/Y\/REQUEST WEATHER DEVIATION UP TO 15 NM LEFT OF ROUTE$/,
+    );
+    const back = service.cpdlcRequest("backOnRoute", "");
+    await timer.advance(MIN_SEND_GAP_MS);
+    await back;
+    expect(transport.requests[transport.requests.length - 1].fields.packet).toMatch(/\/N\/BACK ON ROUTE$/);
+  });
+
   it("refuses requests before the logon", async () => {
     const { service } = setup();
     await service.connect(SETTINGS);
@@ -410,5 +432,150 @@ describe("DatalinkService CPDLC", () => {
     await timer.advance(11 * 60 * 1000);
     const request = service.session.messages.find((m) => m.text === "REQUEST DIRECT TO LAM")!;
     expect(request.state).toBe("timed-out");
+  });
+});
+
+describe("DatalinkService multi-part messages", () => {
+  const ONE = "/data2/10258//R/@BLY68B@ CLRD TO @EGPH@ OFF @08R@ VIA @LAM1Z@ INIT CLB @5000FT@ SQUAWK @7603@ NEXT FREQ @124.230@";
+  const P1 = "/data2/8//NE/(1/3) BLY68B CLRD TO @EGPH@ OFF @08R@";
+  const P2 = "/data2/9//NE/(2/3) VIA @LAM1Z@ INIT CLB @5000FT@";
+  const P3 = "/data2/10//NE/(3/3) DCT\nINITIAL CLIMB FL370\nSQUAWK 3156\nNEXT FREQ AS PUBLISHED\nREAD BACK SQUAWK ONLY. DCL END";
+
+  /** Polls once with the given messages (the poll at 60 s) */
+  async function receive(context: ReturnType<typeof setup>, ...messages: string[]): Promise<void> {
+    context.transport.queue.push(`ok ${messages.join(" ")}`);
+    await context.timer.advance(60000);
+  }
+  const cpdlc = (from: string, packet: string): string => `{${from} cpdlc {${packet}}}`;
+
+  async function started(): Promise<ReturnType<typeof setup>> {
+    const context = setup();
+    await context.service.connect(SETTINGS);
+    return context;
+  }
+
+  it("merges the parts in order into one entry", async () => {
+    const context = await started();
+    const log = context.service.log;
+    await receive(context, cpdlc("EGPH", P1));
+    expect(log.entries).toHaveLength(1);
+    expect(log.entries[0].text).toBe("BLY68B CLRD TO EGPH OFF 08R\n(PARTS 2, 3 OF 3 MISSING)");
+    await receive(context, cpdlc("EGPH", P2));
+    expect(log.entries).toHaveLength(1);
+    expect(log.entries[0].text).toBe("BLY68B CLRD TO EGPH OFF 08R\nVIA LAM1Z INIT CLB 5000FT\n(PART 3 OF 3 MISSING)");
+    await receive(context, cpdlc("EGPH", P3));
+    expect(log.entries).toHaveLength(1);
+    expect(log.entries[0]).toMatchObject({ kind: "cpdlc", direction: "in", peer: "EGPH", time: 180000, read: false });
+    expect(log.entries[0].text).toBe(
+      "BLY68B CLRD TO EGPH OFF 08R\nVIA LAM1Z INIT CLB 5000FT\nDCT\nINITIAL CLIMB FL370\nSQUAWK 3156\nNEXT FREQ AS PUBLISHED\nREAD BACK SQUAWK ONLY. DCL END",
+    );
+  });
+
+  it("merges parts delivered by the same poll, out of order", async () => {
+    const context = await started();
+    await receive(context, cpdlc("EGPH", P3), cpdlc("EGPH", P1));
+    const log = context.service.log;
+    expect(log.entries).toHaveLength(1);
+    expect(log.entries[0].text.split("\n")[0]).toBe("BLY68B CLRD TO EGPH OFF 08R");
+    expect(log.entries[0].text.split("\n").pop()).toBe("(PART 2 OF 3 MISSING)");
+    await receive(context, cpdlc("EGPH", P2));
+    expect(log.entries).toHaveLength(1);
+    expect(log.entries[0].text).not.toContain("MISSING");
+    expect(log.entries[0].text.split("\n")[1]).toBe("VIA LAM1Z INIT CLB 5000FT");
+  });
+
+  it("shows part 3/3 first with its two missing parts", async () => {
+    const context = await started();
+    await receive(context, cpdlc("EGPH", P3));
+    expect(context.service.log.entries[0].text.startsWith("DCT\nINITIAL CLIMB FL370")).toBe(true);
+    expect(context.service.log.entries[0].text.endsWith("\n(PARTS 1, 2 OF 3 MISSING)")).toBe(true);
+  });
+
+  it("moves the entry to the top and makes it unread when a part arrives", async () => {
+    const context = await started();
+    const log = context.service.log;
+    await receive(context, cpdlc("EGPH", P1));
+    log.markAllRead();
+    await receive(context, "{TST456 telex {HELLO}}");
+    expect(log.entries.map((e) => e.peer)).toEqual(["TST456", "EGPH"]);
+    await receive(context, cpdlc("EGPH", P2));
+    expect(log.entries.map((e) => e.peer)).toEqual(["EGPH", "TST456"]);
+    expect(log.entries[0].read).toBe(false);
+    expect(log.entries[0].time).toBe(180000);
+  });
+
+  it("starts a new group for a repeated part number and for a new (1/3) after completion", async () => {
+    const context = await started();
+    const log = context.service.log;
+    await receive(context, cpdlc("EGPH", P1), cpdlc("EGPH", P1));
+    expect(log.entries).toHaveLength(2);
+    await receive(context, cpdlc("EGPH", P2), cpdlc("EGPH", P3));
+    // the newest group (second P1) got P2 and P3: complete; a new (1/3) now starts a third entry
+    expect(log.entries).toHaveLength(2);
+    await receive(context, cpdlc("EGPH", P1));
+    expect(log.entries).toHaveLength(3);
+    expect(log.entries[0].text).toBe("BLY68B CLRD TO EGPH OFF 08R\n(PARTS 2, 3 OF 3 MISSING)");
+  });
+
+  it("does not merge parts of different peers or sizes", async () => {
+    const context = await started();
+    await receive(context, cpdlc("EGPH", P1), cpdlc("LFPG", P2), cpdlc("egph", "/data2/11//NE/(2/4) OTHER"));
+    expect(context.service.log.entries).toHaveLength(3);
+    await receive(context, cpdlc("egph", P2));
+    expect(context.service.log.entries).toHaveLength(3);
+    expect(context.service.log.entries[0].text).toBe("BLY68B CLRD TO EGPH OFF 08R\nVIA LAM1Z INIT CLB 5000FT\n(PART 3 OF 3 MISSING)");
+  });
+
+  it("does not merge parts more than 10 minutes after the first one", async () => {
+    const context = await started();
+    await receive(context, cpdlc("EGPH", P1));
+    await context.timer.advance(10 * 60000);
+    await receive(context, cpdlc("EGPH", P2));
+    expect(context.service.log.entries).toHaveLength(2);
+  });
+
+  it("merges telex parts, and leaves a single (1/1) and plain texts alone", async () => {
+    const context = await started();
+    const log = context.service.log;
+    await receive(context, "{EGPH telex {(1/2) HELLO}}", "{EGPH telex {(1/1) ALONE}}", "{EGPH telex {PLAIN}}");
+    expect(log.entries.map((e) => e.text)).toEqual(["PLAIN", "(1/1) ALONE", "HELLO\n(PART 2 OF 2 MISSING)"]);
+    await receive(context, "{EGPH telex {(2/2)   WORLD}}");
+    expect(log.entries.map((e) => [e.kind, e.text])).toEqual([
+      ["telex", "HELLO\nWORLD"],
+      ["telex", "PLAIN"],
+      ["telex", "(1/1) ALONE"],
+    ]);
+  });
+
+  it("carries the response buttons of the latest part that requires a response", async () => {
+    const context = await started();
+    const { service } = context;
+    await receive(context, cpdlc("EGPH", "/data2/8//WU/(1/2) CLEARED TO @EGPH@"));
+    const first = service.log.entries[0].cpdlcId!;
+    await receive(context, cpdlc("EGPH", "/data2/9//NE/(2/2) SQUAWK 3156"));
+    // the last part needs no response: the entry keeps the uplink that does
+    expect(service.log.entries[0].cpdlcId).toBe(first);
+    expect(service.session.availableResponses(first)).toEqual(["WILCO", "UNABLE", "STANDBY"]);
+    expect(service.log.entries[0].text).toBe("CLEARED TO EGPH\nSQUAWK 3156");
+    // a later part requiring a response takes over
+    await receive(context, cpdlc("EGPH", "/data2/10//R/(1/2) CLEARED AGAIN"), cpdlc("EGPH", "/data2/11//R/(2/2) CONFIRM"));
+    const entry = service.log.entries[0];
+    expect(entry.text).toBe("CLEARED AGAIN\nCONFIRM");
+    expect(entry.cpdlcId).not.toBe(first);
+    expect(service.session.availableResponses(entry.cpdlcId!)).toEqual(["ROGER", "UNABLE", "STANDBY"]);
+  });
+
+  it("uses the last part's uplink when no part requires a response", async () => {
+    const context = await started();
+    await receive(context, cpdlc("EGPH", P1));
+    await receive(context, cpdlc("EGPH", P2));
+    const entry = context.service.log.entries[0];
+    expect(entry.cpdlcId).toBe(context.service.session.messages[context.service.session.messages.length - 1].id);
+  });
+
+  it("shows a single-line answer with real line feeds in the packet", async () => {
+    const context = await started();
+    await receive(context, cpdlc("EGPH", ONE));
+    expect(context.service.log.entries[0].text).toBe("BLY68B CLRD TO EGPH OFF 08R VIA LAM1Z INIT CLB 5000FT SQUAWK 7603 NEXT FREQ 124.230");
   });
 });

@@ -1,18 +1,78 @@
 import { CpdlcMessage, ResponseAttribute } from "../datalink";
 import { MAX_TELEX, normalizeTelex } from "./acars";
 
-/** Requests the pilot can build on the CPDLC page */
-export type CpdlcRequestKind = "level" | "climb" | "descent" | "direct" | "speed" | "heading" | "free";
+/** Messages the pilot can build on the CPDLC page */
+export type CpdlcRequestKind =
+  | "level"
+  | "climb"
+  | "descent"
+  | "direct"
+  | "speed"
+  | "heading"
+  | "expectHigher"
+  | "expectLower"
+  | "voice"
+  | "weatherDeviation"
+  | "presentLevel"
+  | "leaving"
+  | "maintaining"
+  | "backOnRoute"
+  | "clearOfWeather"
+  | "panPan"
+  | "mayday"
+  | "cancelEmergency"
+  | "free";
 
-export const CPDLC_REQUESTS: ReadonlyArray<{ id: CpdlcRequestKind; label: string; placeholder: string }> = [
-  { id: "level", label: "Level", placeholder: "Level, e.g. FL330" },
-  { id: "climb", label: "Climb", placeholder: "Level, e.g. FL350 or 6000" },
-  { id: "descent", label: "Descent", placeholder: "Level, e.g. FL240 or 5000" },
-  { id: "direct", label: "Direct", placeholder: "Waypoint, e.g. LAM" },
-  { id: "speed", label: "Speed", placeholder: "e.g. 250 or M.78" },
-  { id: "heading", label: "Heading", placeholder: "e.g. 270" },
-  { id: "free", label: "Free text", placeholder: "Message to the controller" },
+/** Group of the CPDLC page a message is shown in */
+export type CpdlcRequestGroup = "request" | "report" | "emergency" | "free";
+
+/** Placeholder "" means the message needs no value */
+export const CPDLC_REQUESTS: ReadonlyArray<{
+  id: CpdlcRequestKind;
+  label: string;
+  placeholder: string;
+  group: CpdlcRequestGroup;
+}> = [
+  { id: "level", label: "Level", placeholder: "Level, e.g. FL330", group: "request" },
+  { id: "climb", label: "Climb", placeholder: "Level, e.g. FL350 or 6000", group: "request" },
+  { id: "descent", label: "Descent", placeholder: "Level, e.g. FL240 or 5000", group: "request" },
+  { id: "direct", label: "Direct", placeholder: "Waypoint, e.g. LAM", group: "request" },
+  { id: "speed", label: "Speed", placeholder: "e.g. 250 or M.78", group: "request" },
+  { id: "heading", label: "Heading", placeholder: "e.g. 270", group: "request" },
+  { id: "expectHigher", label: "Expect higher", placeholder: "", group: "request" },
+  { id: "expectLower", label: "Expect lower", placeholder: "", group: "request" },
+  { id: "voice", label: "Voice contact", placeholder: "", group: "request" },
+  { id: "weatherDeviation", label: "Weather deviation", placeholder: "Distance in NM, e.g. 20", group: "request" },
+  { id: "presentLevel", label: "Present level", placeholder: "Level, e.g. FL350 or 6000", group: "report" },
+  { id: "leaving", label: "Leaving", placeholder: "Level, e.g. FL350 or 6000", group: "report" },
+  { id: "maintaining", label: "Maintaining", placeholder: "Level, e.g. FL350 or 6000", group: "report" },
+  { id: "backOnRoute", label: "Back on route", placeholder: "", group: "report" },
+  { id: "clearOfWeather", label: "Clear of weather", placeholder: "", group: "report" },
+  { id: "panPan", label: "PAN PAN", placeholder: "", group: "emergency" },
+  { id: "mayday", label: "MAYDAY", placeholder: "", group: "emergency" },
+  { id: "cancelEmergency", label: "Cancel emergency", placeholder: "", group: "emergency" },
+  { id: "free", label: "Free text", placeholder: "Message to the controller", group: "free" },
 ];
+
+/** Groups in display order */
+export const CPDLC_GROUPS: ReadonlyArray<{ id: CpdlcRequestGroup; label: string }> = [
+  { id: "request", label: "Requests" },
+  { id: "report", label: "Reports" },
+  { id: "emergency", label: "Emergency" },
+  { id: "free", label: "Free text" },
+];
+
+/** Side of the route for a weather deviation request */
+export type CpdlcDirection = "left" | "right" | "either";
+
+export const CPDLC_DIRECTIONS: ReadonlyArray<{ id: CpdlcDirection; label: string; text: string }> = [
+  { id: "left", label: "Left", text: "LEFT OF ROUTE" },
+  { id: "right", label: "Right", text: "RIGHT OF ROUTE" },
+  { id: "either", label: "Either side", text: "EITHER SIDE OF ROUTE" },
+];
+
+/** Kinds that accept a "DUE TO ..." reason */
+export const REASON_KINDS: ReadonlyArray<CpdlcRequestKind> = ["level", "climb", "descent", "direct", "speed", "heading"];
 
 /** Reason added to a request (ICAO "DUE TO ...") */
 export type CpdlcReason = "none" | "weather" | "performance";
@@ -87,14 +147,15 @@ export function buildCpdlcRequest(
   kind: CpdlcRequestKind,
   value: string,
   reason: CpdlcReason = "none",
+  direction: CpdlcDirection = "either",
 ): CpdlcRequestText | { error: string } {
-  const request = requestText(kind, value);
-  if ("error" in request || kind === "free") return request;
+  const request = requestText(kind, value, direction);
+  if ("error" in request || !REASON_KINDS.includes(kind)) return request;
   const due = CPDLC_REASONS.find((r) => r.id === reason)?.text ?? "";
   return due === "" ? request : { ...request, text: `${request.text} ${due}` };
 }
 
-function requestText(kind: CpdlcRequestKind, value: string): CpdlcRequestText | { error: string } {
+function requestText(kind: CpdlcRequestKind, value: string, direction: CpdlcDirection): CpdlcRequestText | { error: string } {
   switch (kind) {
     case "level":
     case "climb":
@@ -119,6 +180,37 @@ function requestText(kind: CpdlcRequestKind, value: string): CpdlcRequestText | 
       if (heading === null) return { error: "Enter a heading from 1 to 360." };
       return { text: `REQUEST HEADING ${heading}`, ra: "Y" };
     }
+    case "expectHigher":
+      return { text: "WHEN CAN WE EXPECT HIGHER LEVEL", ra: "Y" };
+    case "expectLower":
+      return { text: "WHEN CAN WE EXPECT LOWER LEVEL", ra: "Y" };
+    case "voice":
+      return { text: "REQUEST VOICE CONTACT", ra: "Y" };
+    case "weatherDeviation": {
+      const v = value.trim();
+      const nm = /^\d{1,2}$/.test(v) ? parseInt(v, 10) : 0;
+      if (nm < 1) return { error: "Enter a distance from 1 to 99 NM." };
+      const side = CPDLC_DIRECTIONS.find((d) => d.id === direction)?.text ?? "EITHER SIDE OF ROUTE";
+      return { text: `REQUEST WEATHER DEVIATION UP TO ${nm} NM ${side}`, ra: "Y" };
+    }
+    case "presentLevel":
+    case "leaving":
+    case "maintaining": {
+      const level = normalizeLevel(value);
+      if (level === null) return { error: "Enter a level, e.g. FL350 or 6000." };
+      const verb = kind === "presentLevel" ? "PRESENT LEVEL" : kind === "leaving" ? "LEAVING" : "MAINTAINING";
+      return { text: `${verb} ${level}`, ra: "N" };
+    }
+    case "backOnRoute":
+      return { text: "BACK ON ROUTE", ra: "N" };
+    case "clearOfWeather":
+      return { text: "CLEAR OF WEATHER", ra: "N" };
+    case "panPan":
+      return { text: "PAN PAN PAN", ra: "Y" };
+    case "mayday":
+      return { text: "MAYDAY MAYDAY MAYDAY", ra: "Y" };
+    case "cancelEmergency":
+      return { text: "CANCEL EMERGENCY", ra: "Y" };
     case "free": {
       const text = normalizeTelex(value.replace(/@/g, " ").replace(/\r?\n/g, " "));
       if (text === "") return { error: "Enter the message." };

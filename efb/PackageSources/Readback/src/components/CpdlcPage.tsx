@@ -10,7 +10,18 @@ import {
 } from "@microsoft/msfs-sdk";
 
 import { uplinkStatus } from "../app/acars";
-import { CPDLC_REASONS, CPDLC_REQUESTS, CpdlcReason, CpdlcRequestKind, downlinkStatus } from "../app/cpdlcRequests";
+import {
+  buildCpdlcRequest,
+  CPDLC_DIRECTIONS,
+  CPDLC_GROUPS,
+  CPDLC_REASONS,
+  CPDLC_REQUESTS,
+  CpdlcDirection,
+  CpdlcReason,
+  CpdlcRequestKind,
+  downlinkStatus,
+  REASON_KINDS,
+} from "../app/cpdlcRequests";
 import { DatalinkService, LinkStatus, SendResult } from "../app/DatalinkService";
 import { CpdlcMessage, cpdlcDisplayText, SessionSnapshot } from "../datalink";
 import { Pressable } from "./Pressable";
@@ -29,7 +40,7 @@ export function logonText(session: SessionSnapshot): string {
     case "requested":
       return `Logon requested to ${session.station ?? ""}: waiting for the answer.`;
     case "logged-on":
-      return `Logged on to ${session.currentAuthority ?? ""}${session.unitName !== null ? ` (${session.unitName})` : ""}.`;
+      return `Connected to ${session.currentAuthority ?? ""}${session.unitName !== null ? ` (${session.unitName})` : ""}`;
     case "rejected":
       return "The station rejected the logon.";
   }
@@ -49,6 +60,7 @@ export class CpdlcPage extends DisplayComponent<CpdlcPageProps> {
   private readonly station = Subject.create("");
   private readonly requestKind = Subject.create<CpdlcRequestKind>("level");
   private readonly reason = Subject.create<CpdlcReason>("none");
+  private readonly direction = Subject.create<CpdlcDirection>("either");
   private readonly requestValue = Subject.create("");
   private readonly listRef = FSComponent.createRef<HTMLDivElement>();
   private listNodes: VNode[] = [];
@@ -148,10 +160,15 @@ export class CpdlcPage extends DisplayComponent<CpdlcPageProps> {
     }
   }
 
-  private button(label: string, primary: boolean, enabled: Subscribable<boolean>, action: () => void): VNode {
+  private button(label: string, primary: boolean, enabled: Subscribable<boolean>, action: () => void, hidden?: Subscribable<boolean>): VNode {
+    const isHidden = hidden ?? Subject.create(false);
     return (
       <Pressable
-        class={enabled.map((e) => `rb-button${primary ? " rb-button-primary" : ""}${e ? "" : " rb-button-disabled"}`)}
+        class={MappedSubject.create(
+          ([e, h]) => `rb-button${primary ? " rb-button-primary" : ""}${e ? "" : " rb-button-disabled"}${h ? " rb-hidden" : ""}`,
+          enabled,
+          isHidden,
+        )}
         onPress={(): void => {
           if (enabled.get()) action();
         }}
@@ -178,6 +195,18 @@ export class CpdlcPage extends DisplayComponent<CpdlcPageProps> {
     const loggedOn = this.session.map((s) => s.logon === "logged-on");
     const canSend = MappedSubject.create(([online, busy, on]) => online && !busy && on, this.online, this.busy, loggedOn);
     const placeholder = this.requestKind.map((kind) => CPDLC_REQUESTS.find((r) => r.id === kind)?.placeholder ?? "");
+    const needsValue = this.requestKind.map((kind) => (CPDLC_REQUESTS.find((r) => r.id === kind)?.placeholder ?? "") !== "");
+    // exactly what Send will transmit; empty while the value is not valid
+    const preview = MappedSubject.create(
+      ([kind, value, reason, direction]) => {
+        const request = buildCpdlcRequest(kind, value, reason, direction);
+        return "error" in request ? "" : `Will send: ${request.text}`;
+      },
+      this.requestKind,
+      this.requestValue,
+      this.reason,
+      this.direction,
+    );
     return (
       <div class="rb-messages">
         <div class={this.online.map((o) => (o ? "rb-hint rb-hidden" : "rb-hint rb-offline-hint"))}>
@@ -190,33 +219,49 @@ export class CpdlcPage extends DisplayComponent<CpdlcPageProps> {
             {this.session.map((s) => `Next data authority: ${s.nextAuthority ?? ""}`)}
           </div>
           <div class="rb-logon-row">
-            <div class="rb-field rb-logon-station">
+            <div class={loggedOn.map((on) => (on ? "rb-hidden" : "rb-field rb-logon-station"))}>
               <div class="rb-label">ATC station</div>
               <TextBox model={this.station} placeholder="e.g. EDDF or EDYY" />
             </div>
             <div class="rb-actions">
-              {this.button("Logon", true, canLogon, () => void this.submit(() => service.cpdlcLogon(this.station.get())))}
+              {this.button("Logon", true, canLogon, () => void this.submit(() => service.cpdlcLogon(this.station.get())), loggedOn)}
               {this.button("Logoff", false, canLogoff, () => void this.submit(() => service.cpdlcLogoff()))}
             </div>
           </div>
         </div>
 
         <div class={loggedOn.map((on) => (on ? "rb-card" : "rb-hidden"))}>
-          <div class="rb-label">Request</div>
-          <div class="rb-choices">
-            {CPDLC_REQUESTS.map((r) => (
+          {CPDLC_GROUPS.map((g) => (
+            <div>
+              <div class="rb-label">{g.label}</div>
+              <div class="rb-choices rb-choices-wrap">
+                {CPDLC_REQUESTS.filter((r) => r.group === g.id).map((r) => (
+                  <Pressable
+                    class={this.requestKind.map((k) =>
+                      `rb-choice${g.id === "emergency" ? " rb-choice-emergency" : ""}${k === r.id ? " rb-choice-active" : ""}`,
+                    )}
+                    onPress={(): void => this.requestKind.set(r.id)}
+                  >
+                    {r.label}
+                  </Pressable>
+                ))}
+              </div>
+            </div>
+          ))}
+          <div class={needsValue.map((n) => (n ? "rb-field" : "rb-hidden"))}>
+            <TextBox model={this.requestValue} placeholder={placeholder} />
+          </div>
+          <div class={this.requestKind.map((k) => (k === "weatherDeviation" ? "rb-choices rb-reasons" : "rb-hidden"))}>
+            {CPDLC_DIRECTIONS.map((d) => (
               <Pressable
-                class={this.requestKind.map((k) => (k === r.id ? "rb-choice rb-choice-active" : "rb-choice"))}
-                onPress={(): void => this.requestKind.set(r.id)}
+                class={this.direction.map((v) => (v === d.id ? "rb-choice rb-choice-active" : "rb-choice"))}
+                onPress={(): void => this.direction.set(d.id)}
               >
-                {r.label}
+                {d.label}
               </Pressable>
             ))}
           </div>
-          <div class="rb-field">
-            <TextBox model={this.requestValue} placeholder={placeholder} />
-          </div>
-          <div class={this.requestKind.map((k) => (k === "free" ? "rb-hidden" : "rb-choices rb-reasons"))}>
+          <div class={this.requestKind.map((k) => (REASON_KINDS.includes(k) ? "rb-choices rb-reasons" : "rb-hidden"))}>
             {CPDLC_REASONS.map((r) => (
               <Pressable
                 class={this.reason.map((v) => (v === r.id ? "rb-choice rb-choice-active" : "rb-choice"))}
@@ -226,10 +271,11 @@ export class CpdlcPage extends DisplayComponent<CpdlcPageProps> {
               </Pressable>
             ))}
           </div>
+          <div class={preview.map((p) => (p !== "" ? "rb-hint rb-preview" : "rb-hidden"))}>{preview}</div>
           <div class="rb-actions">
             {this.button("Send", true, canSend, () =>
               void this.submit(
-                () => service.cpdlcRequest(this.requestKind.get(), this.requestValue.get(), this.reason.get()),
+                () => service.cpdlcRequest(this.requestKind.get(), this.requestValue.get(), this.reason.get(), this.direction.get()),
                 () => this.requestValue.set(""),
               ),
             )}

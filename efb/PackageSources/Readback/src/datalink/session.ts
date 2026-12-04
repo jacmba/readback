@@ -201,7 +201,7 @@ export class CpdlcSession {
         this.state = { ...this.state, unitName: fields.slice(1).join(" ").toUpperCase() };
       }
     } else {
-      const next = /^(NEXT DATA AUTHORITY|HANDOVER)\b/.test(text) ? cpdlcLines(packet.text.replace(/^[^@]*/, ""))[0] : undefined;
+      const next = /^(NEXT DATA AUTHORITY|HANDOVER)\b/.test(text) ? cpdlcLines(packet.text.replace(/^[^@\r\n]*/, ""))[0] : undefined;
       if (next) this.state = { ...this.state, nextAuthority: next.toUpperCase() };
     }
     this.changed.emit();

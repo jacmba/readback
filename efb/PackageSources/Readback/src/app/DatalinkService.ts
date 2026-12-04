@@ -8,6 +8,7 @@ import {
   HttpTransport,
   IncomingMessage,
   Poller,
+  requiresResponse,
   SessionSnapshot,
   StandardResponse,
   systemTimer,
@@ -25,8 +26,9 @@ import {
   validateDepartureClearance,
   validateTelex,
 } from "./acars";
-import { buildCpdlcRequest, CpdlcReason, CpdlcRequestKind, normalizeStation } from "./cpdlcRequests";
-import { MessageLog } from "./MessageLog";
+import { buildCpdlcRequest, CpdlcDirection, CpdlcReason, CpdlcRequestKind, normalizeStation } from "./cpdlcRequests";
+import { LogKind, MessageLog } from "./MessageLog";
+import { PartGroup, parsePart } from "./multipart";
 import { networkConfig, normalizeCallsign, ReadbackSettings, validateSettings } from "./settings";
 
 /**
@@ -99,6 +101,8 @@ export class DatalinkService {
   private pendingPdc: { station: string; time: number } | null = null;
   /** Uplinks of the CPDLC page not seen yet */
   private readonly cpdlcUnread = new Set<string>();
+  /** Multi-part messages being assembled in the log, newest first */
+  private groups: PartGroup[] = [];
 
   constructor(options: DatalinkServiceOptions) {
     const now = options.now ?? ((): number => Date.now());
@@ -270,10 +274,15 @@ export class DatalinkService {
     return this.formSend(() => this.session.logoff());
   }
 
-  /** Sends a request (climb, direct...) or free text to the current data authority */
-  public async cpdlcRequest(kind: CpdlcRequestKind, value: string, reason: CpdlcReason = "none"): Promise<SendResult> {
+  /** Sends a request, report, emergency message (climb, direct, PAN PAN...) or free text to the current data authority */
+  public async cpdlcRequest(
+    kind: CpdlcRequestKind,
+    value: string,
+    reason: CpdlcReason = "none",
+    direction: CpdlcDirection = "either",
+  ): Promise<SendResult> {
     if (this.session.snapshot.logon !== "logged-on") return { ok: false, error: "Log on to an ATC station first." };
-    const request = buildCpdlcRequest(kind, value, reason);
+    const request = buildCpdlcRequest(kind, value, reason, direction);
     if ("error" in request) return { ok: false, error: request.error };
     return this.formSend(async () => {
       await this.session.request(request.text, request.ra);
@@ -382,21 +391,20 @@ export class DatalinkService {
             this.cpdlcUplink.emit(uplink);
             break;
           }
-          const text = cpdlcDisplayText(message.packet.text);
-          this.log.add({
-            kind: pdc ? "pdc" : "cpdlc",
-            direction: "in",
-            peer: message.from,
-            text,
-            time: message.time,
-            cpdlcId: uplink.id,
-          });
+          this.logIncoming(
+            pdc ? "pdc" : "cpdlc",
+            message.from,
+            cpdlcDisplayText(message.packet.text),
+            message.time,
+            uplink.id,
+            requiresResponse(message.packet.ra),
+          );
           break;
         }
         case "telex": {
           const m = message.message;
           const kind = this.isPdcReply(m.peer) ? "pdc" : "telex";
-          this.log.add({ kind, direction: "in", peer: m.peer, text: m.text, time: m.time });
+          this.logIncoming(kind, m.peer, m.text, m.time);
           break;
         }
         default:
@@ -414,6 +422,34 @@ export class DatalinkService {
       }
     }
     this.incoming.emit(messages);
+  }
+
+  /**
+   * Logs an incoming telex or CPDLC uplink. A text that starts with "(n/m)" is one part of a multi-part message: the
+   * parts of the same message (same peer, kind and size, within {@link MULTIPART_WINDOW_MS} of the first part, part
+   * number not seen yet) share one log entry, which is updated with every part.
+   */
+  private logIncoming(kind: LogKind, peer: string, text: string, time: number, cpdlcId?: string, needsResponse = false): void {
+    const info = parsePart(text);
+    if (info === null) {
+      this.log.add({ kind, direction: "in", peer, text, time, cpdlcId });
+      return;
+    }
+    const arrival = { kind, peer, time, info, cpdlcId, needsResponse };
+    // groups whose entry fell out of the log are forgotten
+    this.groups = this.groups.filter((g) => this.log.entries.some((e) => e.id === g.entryId));
+    const group = this.groups.find((g) => g.accepts(arrival));
+    if (group !== undefined) {
+      group.add(arrival);
+      const entry = this.log.update(group.entryId, { text: group.text, time, cpdlcId: group.cpdlcId });
+      if (entry !== null) return;
+      this.groups = this.groups.filter((g) => g !== group);
+    }
+    const fresh = new PartGroup("", arrival);
+    fresh.add(arrival);
+    const entry = this.log.add({ kind, direction: "in", peer, text: fresh.text, time, cpdlcId: fresh.cpdlcId });
+    fresh.entryId = entry.id;
+    this.groups = [fresh, ...this.groups];
   }
 
   private update(change: Partial<LinkStatus>): void {

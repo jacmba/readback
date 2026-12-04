@@ -32,19 +32,29 @@ export function decodeCpdlc(packet: string): CpdlcPacket | null {
 }
 
 /**
- * Text for display: "@" marks and empty fields ("_", as in "CURRENT ATC UNIT@_@LKAA@_@PRAHA CONTROL") removed,
- * whitespace collapsed ("CONTACT @WIEN CTR@ @133.80" -> "CONTACT WIEN CTR 133.80")
+ * Text for display. Real line breaks (some stations send multi-line texts, e.g. DCL answers) are kept; inside a line
+ * "@" marks are inline variable fields: they are removed, empty fields and "_" placeholders dropped (as in
+ * "CURRENT ATC UNIT@_@LKAA@_@PRAHA CONTROL"), whitespace collapsed and the fields joined with a space
+ * ("CONTACT @WIEN CTR@ @133.80" -> "CONTACT WIEN CTR 133.80"). Lines left empty are dropped; lines are joined with "\n".
  */
 export function cpdlcDisplayText(text: string): string {
-  return cpdlcLines(text).join(" ");
+  return text
+    .split(/\r?\n/)
+    .map((line) => fields(line).join(" "))
+    .filter((line) => line.length > 0)
+    .join("\n");
 }
 
-/** The fields of a text: the parts between "@" marks, without empty ones and "_" placeholders */
+/** The fields of a text: the parts between "@" marks or real line breaks, without empty ones and "_" placeholders */
 export function cpdlcLines(text: string): string[] {
+  return fields(text.replace(/\r?\n/g, "@"));
+}
+
+function fields(text: string): string[] {
   return text
     .split("@")
-    .map((line) => line.replace(/\s+/g, " ").trim())
-    .filter((line) => line.length > 0 && line !== "_");
+    .map((field) => field.replace(/\s+/g, " ").trim())
+    .filter((field) => field.length > 0 && field !== "_");
 }
 
 /** Wraps a value as a variable field of a request ("FL350" -> "@FL350@"). "@" inside the value is removed. */

@@ -36,7 +36,7 @@ export function entryHeading(entry: LogEntry): string {
 export class MessageLog {
   /** The whole list after every change */
   public readonly changed = new Emitter<ReadonlyArray<LogEntry>>();
-  /** Each new entry */
+  /** Each new entry, and each entry updated with a new part of a multi-part message (see {@link update}) */
   public readonly added = new Emitter<LogEntry>();
 
   private list: LogEntry[] = [];
@@ -60,6 +60,21 @@ export class MessageLog {
     this.counter++;
     const full: LogEntry = { ...entry, id: `l${this.counter}`, read: entry.direction === "out" };
     this.list = [full, ...this.list].slice(0, this.max);
+    this.added.emit(full);
+    this.changed.emit(this.list);
+    return full;
+  }
+
+  /**
+   * Replaces fields of an entry (a further part of a multi-part message arrived). The entry moves to the top like a new
+   * one and an incoming entry becomes unread again. Returns the new entry, or null when it is unknown (dropped by the
+   * limit, or cleared).
+   */
+  public update(id: string, changes: Partial<Pick<LogEntry, "text" | "time" | "cpdlcId">>): LogEntry | null {
+    const old = this.list.find((e) => e.id === id);
+    if (old === undefined) return null;
+    const full: LogEntry = { ...old, ...changes, read: old.direction === "out" };
+    this.list = [full, ...this.list.filter((e) => e.id !== id)];
     this.added.emit(full);
     this.changed.emit(this.list);
     return full;

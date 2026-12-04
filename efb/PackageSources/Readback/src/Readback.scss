@@ -105,6 +105,32 @@ $bad: #f87171;
   color: $accent;
 }
 
+// several rows of choices (CPDLC groups)
+.rb-choices-wrap {
+  flex-wrap: wrap;
+}
+
+.rb-choices-wrap .rb-choice {
+  margin-bottom: 8px;
+}
+
+// emergency messages: red outline, filled when selected
+.rb-choice-emergency {
+  border-color: #c0392b;
+  color: #e5675a;
+}
+
+.rb-choice-emergency.rb-choice-active {
+  border-color: #e74c3c;
+  background-color: rgba(231, 76, 60, 0.2);
+  color: #ff8a7d;
+}
+
+.rb-preview {
+  margin-top: 12px;
+  font-family: monospace;
+}
+
 .rb-locked {
   opacity: 0.6;
 }
